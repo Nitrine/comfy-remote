@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "comfy-remote"
-version = "0.2.0"
+version = "1.0.0"
 description = "ComfyUI를 폰·PC 브라우저에서 쓰기 위한 프론트 + 백엔드"
 readme = "README.md"
 requires-python = ">=3.11"

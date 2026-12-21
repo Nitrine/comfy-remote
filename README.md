@@ -1,6 +1,10 @@
 # Comfy Remote
 
 ComfyUI를 폰·PC 브라우저에서 편하게 쓰기 위한 프론트 + 백엔드입니다.
+
+<p align="center"><img src="docs/images/main-pc.png" alt="생성 화면" width="760"></p>
+
+**바로 쓰기:** [Releases](https://github.com/Nitrine/comfy-remote/releases/latest)에서 zip을 받아 풀고 `Comfy Remote 시작.bat`을 실행하세요.
 FastAPI 프로세스 하나가 웹 화면, API, 진행률 중계를 맡아요.
 
 ```
