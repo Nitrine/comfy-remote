@@ -1313,7 +1313,9 @@ function renderAdminUpdate(result) {
         el('p', { className: 'hint', textContent: '받아서 바꿔 끼운 뒤 다시 켜져요. 설정, 기록, 워크플로는 그대로예요.' }));
     } else {
       rows.push(el('div', { className: 'row adm-btns' }, [notes]),
-        el('p', { className: 'hint', textContent: i.portable && !i.local ? '업데이트는 Comfy Remote가 켜진 PC의 관리 탭에서 해요.'
+        el('p', { className: 'hint', textContent: !i.setup ? '이 서버는 앱 안 업데이트를 쓰지 않아요. 서버를 관리하는 쪽에서 직접 올려요.'
+          : i.portable && !i.local ? '업데이트는 Comfy Remote가 켜진 PC의 관리 탭에서 해요.'
+          : !i.portable ? '소스 폴더로 실행 중이에요. git pull 뒤 run.bat으로 다시 켜면 돼요.'
           : '새 zip을 풀고 예전 폴더의 config.toml, data, workflows를 옮기면 그대로 이어서 써요.' }));
     }
   }
