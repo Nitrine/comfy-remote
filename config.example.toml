@@ -15,6 +15,7 @@ launch_cmd = []
 # 예) launch_cmd = ["F:/ComfyUI/.venv/Scripts/python.exe", "F:/ComfyUI/main.py", "--listen", "127.0.0.1", "--port", "8188", "--output-directory", "D:/ComfyOutput"]
 launch_cwd = ""
 launch_on_start = false   # true: Comfy Remote를 켤 때 ComfyUI도 같이 켜요 (launch_cmd 필요)
+hide_console = false      # true: Comfy Remote가 켠 ComfyUI 콘솔창을 숨기고 출력은 logs/comfyui.log 로 (기본은 창이 보여요)
 idle_unload_minutes = 20  # 이 시간 동안 생성이 없으면 모델을 VRAM에서 내림 (0 = 끔)
 
 # 백엔드를 파이 같은 다른 기기에서 돌릴 때: ComfyUI PC가 자고 있으면 WOL로 깨워요

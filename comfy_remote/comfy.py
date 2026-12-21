@@ -142,6 +142,7 @@ class ComfyProcess:
         self.wol_mac, self.wol_broadcast, self.wake_timeout = wol_mac, wol_broadcast, wake_timeout
         self.waking = False
         self.on_change = None  # 깨우기 시작/끝을 화면에 알리는 콜백
+        self.hide_console = False  # True 면 창 없이 켜고 출력은 comfyui.log 로
 
     @property
     def configured(self) -> bool:
@@ -191,20 +192,24 @@ class ComfyProcess:
             if not self.cmd:
                 raise ComfyError("ComfyUI가 꺼져 있어요 (config.toml의 launch_cmd·wol_mac이 비어 있어서 자동 실행 불가)")
             if not self.owned:
-                self.log_path.parent.mkdir(parents=True, exist_ok=True)
-                logf = open(self.log_path, "ab")
-                flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
-                log.info("ComfyUI 실행: %s", " ".join(self.cmd))
-                self.proc = subprocess.Popen(
-                    self.cmd, cwd=self.cwd, stdout=logf, stderr=subprocess.STDOUT, creationflags=flags
-                )
+                log.info("ComfyUI 실행%s: %s", " (창 숨김)" if self.hide_console else "", " ".join(self.cmd))
+                if self.hide_console or os.name != "nt":
+                    self.log_path.parent.mkdir(parents=True, exist_ok=True)
+                    logf = open(self.log_path, "ab")
+                    flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+                    self.proc = subprocess.Popen(
+                        self.cmd, cwd=self.cwd, stdout=logf, stderr=subprocess.STDOUT, creationflags=flags
+                    )
+                else:  # 자기 콘솔창에 띄워서 켜져 있는 게 보이게 (창을 닫으면 ComfyUI도 꺼져요)
+                    self.proc = subprocess.Popen(self.cmd, cwd=self.cwd, creationflags=0x00000010)  # CREATE_NEW_CONSOLE
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 if await self.client.ping():
                     log.info("ComfyUI 준비 완료")
                     return
                 if self.proc and self.proc.poll() is not None:
-                    raise ComfyError(f"ComfyUI가 바로 종료됐어요. {self.log_path} 를 확인하세요")
+                    where = f"{self.log_path} 를" if self.hide_console else "ComfyUI 창의 메시지를"
+                    raise ComfyError(f"ComfyUI가 바로 종료됐어요. {where} 확인하세요")
                 await asyncio.sleep(2)
             raise ComfyError("ComfyUI가 제한 시간 안에 켜지지 않았어요")
 

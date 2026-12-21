@@ -44,6 +44,7 @@ class Core:
         self.comfy = ComfyClient(cfg.comfy_url)
         self.proc = ComfyProcess(self.comfy, cfg.launch_cmd, cfg.launch_cwd, cfg.log_dir,
                                  cfg.wol_mac, cfg.wol_broadcast, cfg.wake_timeout)
+        self.proc.hide_console = cfg.hide_console
         self.registry = Registry(cfg.workflows_dir, cfg.data_dir / "presets.json")
         self.db = DB(cfg.db_path)
         self.jobs = JobManager(cfg, self.comfy, self.proc, self.registry, self.db)
@@ -240,6 +241,8 @@ def core_router(core: Core) -> APIRouter:
             "check_updates": cfg.check_updates,
             "update": core.update_info,
             "portable": core.updater.root is not None,
+            "launch_cmd": bool(cfg.launch_cmd),
+            "hide_console": cfg.hide_console,
         }
 
     @r.post("/api/update/install")

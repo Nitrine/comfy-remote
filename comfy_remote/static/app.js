@@ -1359,6 +1359,26 @@ function renderAdminConfig() {
     kv('워크플로 폴더', i.workflows_dir, true),
     ...(i.setup && !i.local ? [el('p', { className: 'hint', textContent: '설정은 Comfy Remote가 켜진 PC에서 바꿀 수 있어요.' })] : []),
   );
+  if (i.launch_cmd) {
+    const box = $('#adm-cfg');
+    const hint = el('p', { className: 'hint', textContent: i.hide_console
+      ? 'Comfy Remote가 ComfyUI를 창 없이 켜요. 꺼진 것처럼 보여도 실행 중일 수 있으니 ComfyUI를 따로 또 켜지 마세요.'
+      : 'Comfy Remote가 ComfyUI를 켜면 ComfyUI 창이 따로 떠요. 그 창을 닫으면 ComfyUI도 꺼져요.' });
+    if (i.setup && i.local) {
+      const sw = el('input', { type: 'checkbox', checked: !!i.hide_console });
+      sw.onchange = async () => {
+        try {
+          await api('/api/setup/console', { json: { hide: sw.checked } });
+          i.hide_console = sw.checked;
+          toast(sw.checked ? 'ComfyUI를 다음에 켤 때부터 창을 숨겨요' : 'ComfyUI를 다음에 켤 때부터 창이 보여요');
+          renderAdminConfig();
+        } catch (e) { sw.checked = !sw.checked; toast(e.message); }
+      };
+      box.append(el('label', { className: 'pe-check adm-switch' }, [sw, 'ComfyUI 콘솔창 숨기기']), hint);
+    } else {
+      box.append(kv('ComfyUI 창', i.hide_console ? '숨김' : '보임'), hint);
+    }
+  }
 }
 
 async function renderConnect() {

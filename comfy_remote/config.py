@@ -67,6 +67,7 @@ class Config:
     launch_cmd: list[str] = field(default_factory=list)
     launch_cwd: str = ""
     launch_on_start: bool = False   # Comfy Remote를 켤 때 ComfyUI도 같이 켜기 (launch_cmd 필요)
+    hide_console: bool = False      # launch_cmd 로 켠 ComfyUI 콘솔창 숨기기 (기본은 보여요. 꺼진 줄 알고 또 켜는 일 막기)
     idle_unload_minutes: int = 20
     wol_mac: str = ""                    # ComfyUI PC의 MAC. 적으면 꺼져 있을 때 매직 패킷으로 깨움
     wol_broadcast: str = "255.255.255.255"
@@ -119,6 +120,7 @@ def load_config(path: str | Path | None = None, home: str | Path | None = None) 
     cfg.launch_cmd = list(c.get("launch_cmd", []))
     cfg.launch_cwd = c.get("launch_cwd", "")
     cfg.launch_on_start = bool(c.get("launch_on_start", False))
+    cfg.hide_console = bool(c.get("hide_console", False))
     cfg.idle_unload_minutes = int(c.get("idle_unload_minutes", cfg.idle_unload_minutes))
     mac = str(c.get("wol_mac", "")).strip()
     if mac:

@@ -290,6 +290,10 @@ def dump_toml(d: dict) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+class ConsoleReq(BaseModel):
+    hide: bool
+
+
 class PasswordReq(BaseModel):
     password: str
 
@@ -464,6 +468,24 @@ def setup_router(core) -> APIRouter:
         buf = io.BytesIO()
         segno.make(text[:300], error="m").save(buf, kind="svg", scale=4, border=2, dark="#0F1115", light="#FFFFFF")
         return Response(buf.getvalue(), media_type="image/svg+xml")
+
+    @r.post("/api/setup/console")
+    async def set_console(req: ConsoleReq, request: Request):
+        """관리 탭: Comfy Remote가 켜는 ComfyUI 콘솔창을 숨길지 (다음에 켤 때부터)"""
+        local_only(request)
+        raw = json.loads(json.dumps(cfg.raw)) if cfg.raw else {}
+        comfy = raw.setdefault("comfy", {})
+        if req.hide:
+            comfy["hide_console"] = True
+        else:
+            comfy.pop("hide_console", None)
+        path = cfg.home / "config.toml"
+        if path.exists():
+            shutil.copy2(path, path.with_suffix(".toml.bak"))
+        path.write_text(dump_toml(raw), encoding="utf-8")
+        cfg.raw = raw
+        cfg.hide_console = core.proc.hide_console = req.hide
+        return {"ok": True, "hide_console": req.hide}
 
     @r.post("/api/setup/password")
     async def change_password(req: PasswordReq, request: Request):
