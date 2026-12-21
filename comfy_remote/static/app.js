@@ -1210,6 +1210,9 @@ function bind() {
     try { await api('/api/wake', { json: {} }); toast('AI서버를 깨우는 중이에요'); }
     catch (e) { toast(e.message); }
   };
+  $('#phone-btn').onclick = openPhoneDialog;
+  $('#phone-close').onclick = () => $('#phone-dlg').close();
+  $('#phone-dlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   $('#game-btn').onclick = async () => {
     const on = !S.state.game_mode;
     const mine = S.state.active || 0, other = S.state.active_hidden || 0;
@@ -1232,6 +1235,31 @@ function bind() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { connectWS(); refresh(); }
   });
+}
+
+async function openPhoneDialog() {
+  const d = $('#phone-dlg');
+  const body = $('#phone-body');
+  body.replaceChildren(el('p', { className: 'muted', textContent: '주소를 찾는 중…' }));
+  if (!d.open) d.showModal();
+  let info;
+  try { info = await api('/api/connect'); } catch (e) { body.replaceChildren(el('p', { textContent: e.message })); return; }
+  const url = info.urls[0];
+  $('#phone-copy').hidden = !url;
+  if (!url) {
+    const p = el('p', { textContent: '폰 접속이 꺼져 있어요. ' });
+    if (info.local) p.append(el('a', { href: 'setup.html', textContent: '설정의 접속 단계에서 "같은 와이파이의 폰에서도 접속"을 켜 주세요.' }));
+    body.replaceChildren(p);
+    return;
+  }
+  $('#phone-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); } catch { toast(url); }
+  };
+  const img = el('img', { className: 'phone-qr', alt: 'QR 코드', src: '/api/qr?text=' + encodeURIComponent(url) });
+  const list = el('div', { className: 'phone-urls' }, info.urls.map((u) => el('div', { className: 'mono', textContent: u })));
+  const tip = el('p', { className: 'muted small', textContent:
+    '폰 카메라로 QR을 찍거나 주소를 직접 입력하세요. 같은 와이파이에 있어야 해요.' + (info.password ? ' 처음 열 때 비밀번호를 물어봐요.' : '') });
+  body.replaceChildren(img, list, tip);
 }
 
 async function checkSetup() {

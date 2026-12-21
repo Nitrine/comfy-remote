@@ -8,13 +8,13 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
-from .auth import AuthMiddleware
+from .auth import AuthMiddleware, is_local
 from .characters import CharacterError, CharacterStore
 from .comfy import ComfyClient, ComfyError, ComfyProcess
 from .config import STATIC_DIR, Config
@@ -22,7 +22,7 @@ from .db import DB
 from .ext import Extension
 from .inspect import add_workflow_file
 from .jobs import GameModeError, JobManager
-from .setup import setup_router
+from .setup import local_ip, setup_router
 from .update import check_latest
 from .workflows import PresetError, Registry
 
@@ -193,6 +193,29 @@ def core_router(core: Core) -> APIRouter:
     async def delete_character(key: str):
         char_call(characters.delete, key)
         return {"ok": True}
+
+    @r.get("/api/connect")
+    async def connect_info(request: Request):
+        """폰에서 열 주소. 같은 와이파이용 IP 주소와, 지금 이 화면을 연 주소(루프백이 아니면)"""
+        cfg = core.cfg
+        lan = cfg.host not in ("127.0.0.1", "localhost", "::1")
+        urls = []
+        if lan:
+            urls.append(f"http://{local_ip()}:{cfg.port}")
+        here = str(request.base_url).rstrip("/")
+        host = request.url.hostname or ""
+        if host not in ("127.0.0.1", "localhost", "::1") and here not in urls:
+            urls.insert(0, here)
+        return {"lan": lan, "urls": urls, "local": is_local(request.client.host if request.client else None),
+                "password": bool(cfg.password_hash)}
+
+    @r.get("/api/qr")
+    async def qr_code(text: str):
+        import io
+        import segno
+        buf = io.BytesIO()
+        segno.make(text[:300], error="m").save(buf, kind="svg", scale=5, border=2, dark="#0F1115", light="#FFFFFF")
+        return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
     @r.get("/api/state")
     async def get_state():
