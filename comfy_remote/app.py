@@ -52,6 +52,7 @@ class Core:
         self.extensions: list[Extension] = []
         self.app: FastAPI | None = None
         self.update_info: dict | None = None  # 새 버전이 있으면 {"version", "url"}
+        self.setup_enabled = False  # 처음 설정 화면(/setup.html)이 붙어 있는지
         self.jobs.state_providers.append(lambda: {"update": self.update_info} if self.update_info else {})
 
     def request_restart(self, delay: float = 0.8):
@@ -84,6 +85,12 @@ class GenerateReq(BaseModel):
     character: str | None = None
     character_text: str | None = None  # 저장 안 하고 이번만 쓰는 캐릭터 태그
     parts: dict[str, str] | None = None  # 앞단의 자세/상황/배경/문장 칸 (다시 불러오기용, 생성엔 prompt만 씀)
+
+
+class WorkflowMetaReq(BaseModel):
+    name: str | None = None
+    hidden: bool | None = None
+    order: int | None = None
 
 
 class PresetReq(BaseModel):
@@ -193,6 +200,52 @@ def core_router(core: Core) -> APIRouter:
     async def delete_character(key: str):
         char_call(characters.delete, key)
         return {"ok": True}
+
+    def wf_list():
+        return [w.public() for w in registry.items.values()]
+
+    @r.patch("/api/workflows/{key}")
+    async def edit_workflow(key: str, req: WorkflowMetaReq):
+        name = req.name.strip()[:40] if req.name is not None else None
+        if req.name is not None and not name:
+            raise HTTPException(422, "이름을 적어 주세요")
+        try:
+            registry.update_meta(key, name=name, hidden=req.hidden, order=req.order)
+        except KeyError:
+            raise HTTPException(404, "워크플로가 없어요")
+        return wf_list()
+
+    @r.delete("/api/workflows/{key}")
+    async def delete_workflow(key: str):
+        try:
+            trash = registry.remove(key)
+        except KeyError:
+            raise HTTPException(404, "워크플로가 없어요")
+        return {"workflows": wf_list(), "trash": str(trash)}
+
+    @r.get("/api/admin")
+    async def admin_info(request: Request):
+        cfg = core.cfg
+        return {
+            "version": __version__,
+            "comfy_url": cfg.comfy_url,
+            "output_dir": cfg.output_dir or "",
+            "workflows_dir": str(registry.dir),
+            "lan": cfg.host not in ("127.0.0.1", "localhost", "::1"),
+            "password": bool(cfg.password_hash),
+            "local": is_local(request.client.host if request.client else None),
+            "setup": core.setup_enabled,
+            "check_updates": cfg.check_updates,
+            "update": core.update_info,
+        }
+
+    @r.post("/api/update/check")
+    async def update_check():
+        info = await check_latest(core.cfg.update_repo, __version__, quiet=False)
+        if "error" in info:
+            raise HTTPException(502, info["error"])
+        core.update_info = info.get("update")
+        return {"current": __version__, **info}
 
     @r.get("/api/connect")
     async def connect_info(request: Request):
@@ -460,6 +513,7 @@ def create_app(cfg: Config, extensions: list[Extension] | tuple = (), ui_path: s
     app.add_middleware(AuthMiddleware, cfg=cfg)
     app.include_router(core_router(core))
     if setup:
+        core.setup_enabled = True
         app.include_router(setup_router(core))
     for e in core.extensions:  # 확장 라우트·정적 파일은 코어 화면(/ 전체를 받는 mount)보다 먼저
         e.setup(core)

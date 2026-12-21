@@ -290,6 +290,10 @@ def dump_toml(d: dict) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+class PasswordReq(BaseModel):
+    password: str
+
+
 class FinishReq(BaseModel):
     lang: str = "ko"
     comfy_url: str
@@ -460,6 +464,26 @@ def setup_router(core) -> APIRouter:
         buf = io.BytesIO()
         segno.make(text[:300], error="m").save(buf, kind="svg", scale=4, border=2, dark="#0F1115", light="#FFFFFF")
         return Response(buf.getvalue(), media_type="image/svg+xml")
+
+    @r.post("/api/setup/password")
+    async def change_password(req: PasswordReq, request: Request):
+        """관리 탭에서 폰 접속 비밀번호만 바꾸기 (다시 켜지 않아요. 폰은 새 비밀번호로 다시 로그인)"""
+        local_only(request)
+        if cfg.host in ("127.0.0.1", "localhost", "::1"):
+            raise HTTPException(422, "폰 접속이 꺼져 있어요")
+        if len(req.password) < 4:
+            raise HTTPException(422, "비밀번호는 4글자 이상으로 해 주세요")
+        raw = json.loads(json.dumps(cfg.raw)) if cfg.raw else {}
+        server = raw.setdefault("server", {})
+        server["password_hash"] = hash_password(req.password)
+        server["secret"] = secrets.token_hex(24)
+        path = cfg.home / "config.toml"
+        if path.exists():
+            shutil.copy2(path, path.with_suffix(".toml.bak"))
+        path.write_text(dump_toml(raw), encoding="utf-8")
+        cfg.raw = raw
+        cfg.password_hash, cfg.secret = server["password_hash"], server["secret"]
+        return {"ok": True}
 
     @r.post("/api/setup/finish")
     async def finish(req: FinishReq, request: Request):

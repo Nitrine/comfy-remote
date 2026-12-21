@@ -25,10 +25,9 @@
   </div>
   <div id="wf-switch" class="seg" role="group" aria-label="워크플로"></div>
   <button id="gallery-btn" class="chip-btn desk-only" type="button">갤러리</button>
-  <button id="phone-btn" class="chip-btn" type="button" title="폰에서 열 주소와 QR">폰으로 열기</button>
+  <button id="admin-btn" class="chip-btn desk-only" type="button">관리</button>
   <button id="game-btn" class="chip-btn" type="button">게임 모드</button>
-  <a id="update-link" class="chip-btn update-link" href="#" target="_blank" rel="noopener" hidden></a>
-  <a id="setup-link" class="chip-btn" href="setup.html" hidden>설정</a>
+  <button id="update-link" class="chip-btn update-link" type="button" hidden></button>
 </header>
 
 <div class="layout">
@@ -214,14 +213,31 @@
   <nav id="gal-pager" class="pager" aria-label="페이지"></nav>
 </section>
 
-<dialog id="phone-dlg" class="phone-dlg" aria-label="폰으로 열기">
-  <h2>폰으로 열기</h2>
-  <div id="phone-body"></div>
-  <div class="row wrap phone-actions">
-    <button type="button" id="phone-copy" class="btn">주소 복사</button>
-    <button type="button" id="phone-close" class="btn">닫기</button>
+<section id="admin" class="admin-page" aria-label="관리">
+  <div class="admin-grid">
+    <div class="acard">
+      <div class="ahead"><h2>워크플로</h2><button type="button" id="adm-wf-add" class="btn sm accent">+ 추가</button></div>
+      <p class="hint">ComfyUI에서 워크플로 → 내보내기(API)로 저장한 JSON을 올려요. workflows 폴더에 넣어도 돼요.</p>
+      <div id="adm-wf" class="adm-list"></div>
+    </div>
+    <div class="acard">
+      <div class="ahead"><h2>폰으로 열기</h2><button type="button" id="phone-copy" class="btn sm" hidden>주소 복사</button></div>
+      <div id="phone-body" class="phone-body"></div>
+      <form id="adm-pw" class="adm-pw" hidden>
+        <label class="pe-field"><span class="muted small">폰 접속 비밀번호 바꾸기</span>
+          <span class="row"><input id="adm-pw-in" type="password" minlength="4" autocomplete="new-password" placeholder="새 비밀번호 (4글자 이상)"><button type="submit" class="btn sm">바꾸기</button></span></label>
+      </form>
+    </div>
+    <div class="acard">
+      <div class="ahead"><h2>업데이트</h2><button type="button" id="adm-upd-check" class="btn sm">업데이트 확인</button></div>
+      <div id="adm-upd" class="adm-kv"></div>
+    </div>
+    <div class="acard">
+      <div class="ahead"><h2>설정</h2><a id="adm-setup" class="btn sm" href="setup.html" hidden>처음 설정 다시 하기</a></div>
+      <div id="adm-cfg" class="adm-kv"></div>
+    </div>
   </div>
-</dialog>
+</section>
 
 <dialog id="gal-dlg" class="lightbox" aria-label="즐겨찾기 크게 보기">
   <div class="lb-body">
@@ -250,6 +266,7 @@
   <button type="button" data-go="result">결과</button>
   <button type="button" data-go="side">기록</button>
   <button type="button" data-go="gallery">갤러리</button>
+  <button type="button" data-go="admin">관리</button>
 </nav>
 
 <div id="toast" class="toast" role="status" hidden></div>

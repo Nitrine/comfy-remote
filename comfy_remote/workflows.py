@@ -5,6 +5,8 @@ import copy
 import json
 import logging
 import re
+import shutil
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -66,6 +68,7 @@ class Workflow:
         self.presets: dict[str, dict] = dict(self.base_presets)
         self.upscale = meta.get("upscale", 1)
         self.order = meta.get("order", 100)
+        self.hidden = bool(meta.get("hidden", False))  # 관리 탭에서 숨긴 워크플로 (버튼 줄에서만 빠져요)
         # 프롬프트 도우미 방식: tags(태그만) | anima(태그+문장) | edit(편집 지시문) | none(버튼 숨김)
         self.assist = meta.get("assist") or (
             "edit" if self.kind == "edit" else "anima" if "anima" in key.lower() else "tags")
@@ -178,6 +181,7 @@ class Workflow:
                 for k, v in self.presets.items()
             ],
             "problems": self.problems,
+            "hidden": self.hidden,
         }
 
 
@@ -314,6 +318,42 @@ class Registry:
 
     def get(self, key: str | None) -> Workflow | None:
         return self.items.get(key or "")
+
+    def _map_path(self, key: str) -> Path:
+        p = self.dir / f"{key}.map.json"
+        if not p.exists() or p.parent.resolve() != self.dir.resolve():
+            raise KeyError(key)
+        return p
+
+    def update_meta(self, key: str, **changes) -> None:
+        """map.json 의 name·hidden·order 같은 값만 바꾸고 다시 읽기"""
+        p = self._map_path(key)
+        meta = json.loads(p.read_text(encoding="utf-8"))
+        for k, v in changes.items():
+            if v is None:
+                continue
+            if k == "hidden" and not v:
+                meta.pop("hidden", None)
+            else:
+                meta[k] = v
+        p.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.reload()
+
+    def remove(self, key: str) -> Path:
+        """워크플로를 workflows/.trash 로 옮겨요 (바로 지우지 않아서 되살릴 수 있어요)"""
+        p = self._map_path(key)
+        meta = json.loads(p.read_text(encoding="utf-8"))
+        trash = self.dir / ".trash" / time.strftime("%Y%m%d-%H%M%S")
+        trash.mkdir(parents=True, exist_ok=True)
+        wf = self.dir / meta.get("workflow", f"{key}.json")
+        others = [m for m in self.dir.glob("*.map.json") if m != p]
+        shared = any(json.loads(m.read_text(encoding="utf-8")).get("workflow", m.name[:-9] + ".json") == wf.name
+                     for m in others if m.exists())
+        shutil.move(str(p), trash / p.name)
+        if wf.exists() and not shared and wf.parent.resolve() == self.dir.resolve():
+            shutil.move(str(wf), trash / wf.name)
+        self.reload()
+        return trash
 
     def default_txt2img(self) -> Workflow | None:
         return next((w for w in self.items.values() if w.kind == "txt2img"), None)

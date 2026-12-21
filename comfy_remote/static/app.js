@@ -101,8 +101,9 @@ function showTab(tab) {
 }
 
 const wfOf = (key) => S.workflows.find((w) => w.key === key);
-const editWf = () => S.workflows.find((w) => w.kind === 'edit');
-const currentWf = () => wfOf(S.wf) || S.workflows.find((w) => w.kind === 'txt2img') || S.workflows[0];
+const shownWfs = () => S.workflows.filter((w) => !w.hidden);
+const editWf = () => shownWfs().find((w) => w.kind === 'edit');
+const currentWf = () => { const w = wfOf(S.wf); return (w && !w.hidden ? w : null) || shownWfs().find((x) => x.kind === 'txt2img') || shownWfs()[0] || S.workflows[0]; };
 const currentPreset = () => {
   const wf = currentWf();
   if (!wf) return null;
@@ -119,7 +120,7 @@ function dims() {
 function renderWorkflows() {
   const box = $('#wf-switch');
   box.replaceChildren();
-  for (const w of S.workflows.filter((x) => x.kind === 'txt2img')) {
+  for (const w of shownWfs().filter((x) => x.kind === 'txt2img')) {
     const b = el('button', { type: 'button', textContent: w.name, className: w.key === currentWf()?.key ? 'on' : '' });
     if (w.problems.length) b.title = '매핑 문제: ' + w.problems.join(' / ');
     b.onclick = () => { S.wf = w.key; store.set('wf', w.key); closePresetEditor(); renderAll(); };
@@ -451,7 +452,7 @@ function onState(st) {
   if (st.store_low) { dot.classList.add('warn'); txt.textContent += ' · 저장공간 부족'; }
   const up = $('#update-link');
   up.hidden = !st.update;
-  if (st.update) { up.href = st.update.url; up.textContent = `새 버전 ${st.update.version}`; }
+  if (st.update) up.textContent = `새 버전 ${st.update.version}`;
   $('#wake-btn').hidden = !(st.wol && !st.comfy_up && !st.waking && !st.game_mode);
   const g = $('#game-btn');
   g.classList.toggle('on', st.game_mode);
@@ -614,6 +615,7 @@ const jobById = (id) => S.jobs.get(id) || GAL.byId.get(id);
 const dayOf = (t) => new Date(t * 1000).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
 
 function openGallery() {
+  closeAdmin();
   document.body.dataset.gallery = 'on';
   $('#gallery-btn').setAttribute('aria-pressed', 'true');
   window.scrollTo(0, 0);
@@ -1210,9 +1212,7 @@ function bind() {
     try { await api('/api/wake', { json: {} }); toast('AI서버를 깨우는 중이에요'); }
     catch (e) { toast(e.message); }
   };
-  $('#phone-btn').onclick = openPhoneDialog;
-  $('#phone-close').onclick = () => $('#phone-dlg').close();
-  $('#phone-dlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  bindAdmin();
   $('#game-btn').onclick = async () => {
     const on = !S.state.game_mode;
     const mine = S.state.active || 0, other = S.state.active_hidden || 0;
@@ -1225,8 +1225,10 @@ function bind() {
 
   for (const b of document.querySelectorAll('.tabbar button')) {
     b.onclick = () => {
-      if (b.dataset.go === 'gallery') return openGallery();
+      if (b.dataset.go === 'gallery') { closeAdmin(); return openGallery(); }
+      if (b.dataset.go === 'admin') return openAdmin();
       closeGallery();
+      closeAdmin();
       showTab(b.dataset.go);
     };
   }
@@ -1237,29 +1239,137 @@ function bind() {
   });
 }
 
-async function openPhoneDialog() {
-  const d = $('#phone-dlg');
+// ---------- 관리 탭 ----------
+const ADM = { info: null };
+
+function openAdmin() {
+  closeGallery();
+  document.body.dataset.admin = 'on';
+  $('#admin-btn').setAttribute('aria-pressed', 'true');
+  window.scrollTo(0, 0);
+  loadAdmin();
+}
+
+function closeAdmin() {
+  if (document.body.dataset.admin !== 'on') return;
+  document.body.dataset.admin = '';
+  $('#admin-btn').setAttribute('aria-pressed', 'false');
+}
+
+async function loadAdmin() {
+  renderAdminWorkflows();
+  try { ADM.info = await api('/api/admin'); } catch (e) { toast(e.message); return; }
+  renderAdminUpdate();
+  renderAdminConfig();
+  renderConnect();
+}
+
+const kv = (k, v, mono = false) => el('div', { className: 'kv' }, [el('span', { className: 'muted', textContent: k }), el('span', { className: mono ? 'mono' : '', textContent: v })]);
+
+function renderAdminWorkflows() {
+  const box = $('#adm-wf');
+  box.replaceChildren();
+  if (!S.workflows.length) { box.append(el('p', { className: 'hint', textContent: '아직 워크플로가 없어요.' })); return; }
+  const setList = (list) => { S.workflows = list; renderAll(); renderAdminWorkflows(); };
+  for (const w of S.workflows) {
+    const meta = [w.kind === 'edit' ? '편집' : '생성', w.hidden ? '숨김' : '', w.problems.length ? '매핑 확인 필요' : ''].filter(Boolean).join(' · ');
+    const rename = el('button', { type: 'button', className: 'link-btn', textContent: '이름' });
+    rename.onclick = async () => {
+      const name = prompt('새 이름', w.name);
+      if (name == null || !name.trim() || name.trim() === w.name) return;
+      try { setList(await api('/api/workflows/' + encodeURIComponent(w.key), { method: 'PATCH', json: { name: name.trim() } })); } catch (e) { toast(e.message); }
+    };
+    const hide = el('button', { type: 'button', className: 'link-btn', textContent: w.hidden ? '보이기' : '숨기기' });
+    hide.onclick = async () => {
+      try { setList(await api('/api/workflows/' + encodeURIComponent(w.key), { method: 'PATCH', json: { hidden: !w.hidden } })); } catch (e) { toast(e.message); }
+    };
+    const del = el('button', { type: 'button', className: 'link-btn bad', textContent: '삭제' });
+    del.onclick = async () => {
+      if (!confirm(`'${w.name}' 워크플로를 목록에서 뺄까요?\n파일은 workflows\\.trash 폴더로 옮겨 둬요. 만든 그림은 그대로예요.`)) return;
+      try { const r = await api('/api/workflows/' + encodeURIComponent(w.key), { method: 'DELETE' }); setList(r.workflows); toast('목록에서 뺐어요'); } catch (e) { toast(e.message); }
+    };
+    const row = el('div', { className: 'adm-row' + (w.hidden ? ' dim' : '') }, [
+      el('div', { className: 'adm-name' }, [el('strong', { textContent: w.name }), el('span', { className: 'muted small', textContent: meta })]),
+      el('div', { className: 'row adm-acts' }, [rename, hide, del]),
+    ]);
+    if (w.problems.length) row.title = w.problems.join(' / ');
+    box.append(row);
+  }
+}
+
+function renderAdminUpdate(result) {
+  const i = ADM.info;
+  const box = $('#adm-upd');
+  const rows = [kv('지금 버전', i.version)];
+  const upd = result ? result.update : i.update;
+  if (result && !upd) rows.push(kv('최신 버전', `${result.latest || i.version} · 최신이에요`));
+  if (upd) {
+    const a = el('a', { href: upd.url, target: '_blank', rel: 'noopener', className: 'btn sm accent', textContent: `새 버전 ${upd.version} 받기` });
+    rows.push(kv('새 버전', upd.version), el('div', { className: 'row' }, [a]),
+      el('p', { className: 'hint', textContent: '새 zip을 풀고 예전 폴더의 config.toml, data, workflows를 옮기면 그대로 이어서 써요.' }));
+  }
+  if (!i.check_updates && !result) rows.push(el('p', { className: 'hint', textContent: '켤 때 자동 확인은 꺼져 있어요.' }));
+  box.replaceChildren(...rows);
+}
+
+function renderAdminConfig() {
+  const i = ADM.info;
+  $('#adm-setup').hidden = !(i.setup && i.local);
+  $('#adm-cfg').replaceChildren(
+    kv('ComfyUI', i.comfy_url, true),
+    kv('그림 폴더', i.output_dir || 'ComfyUI 기본 output', true),
+    kv('워크플로 폴더', i.workflows_dir, true),
+    ...(i.setup && !i.local ? [el('p', { className: 'hint', textContent: '설정은 Comfy Remote가 켜진 PC에서 바꿀 수 있어요.' })] : []),
+  );
+}
+
+async function renderConnect() {
   const body = $('#phone-body');
-  body.replaceChildren(el('p', { className: 'muted', textContent: '주소를 찾는 중…' }));
-  if (!d.open) d.showModal();
+  const copy = $('#phone-copy');
   let info;
   try { info = await api('/api/connect'); } catch (e) { body.replaceChildren(el('p', { textContent: e.message })); return; }
+  const a = ADM.info || {};
+  $('#adm-pw').hidden = !(a.setup && a.local && info.lan);
   const url = info.urls[0];
-  $('#phone-copy').hidden = !url;
+  copy.hidden = !url;
   if (!url) {
-    const p = el('p', { textContent: '폰 접속이 꺼져 있어요. ' });
-    if (info.local) p.append(el('a', { href: 'setup.html', textContent: '설정의 접속 단계에서 "같은 와이파이의 폰에서도 접속"을 켜 주세요.' }));
+    const p = el('p', { className: 'hint', textContent: '폰 접속이 꺼져 있어요. ' });
+    if (a.setup && a.local) p.append('설정의 접속 단계에서 "같은 와이파이의 폰에서도 접속"을 켜 주세요.');
     body.replaceChildren(p);
     return;
   }
-  $('#phone-copy').onclick = async () => {
+  copy.onclick = async () => {
     try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); } catch { toast(url); }
   };
   const img = el('img', { className: 'phone-qr', alt: 'QR 코드', src: '/api/qr?text=' + encodeURIComponent(url) });
   const list = el('div', { className: 'phone-urls' }, info.urls.map((u) => el('div', { className: 'mono', textContent: u })));
-  const tip = el('p', { className: 'muted small', textContent:
-    '폰 카메라로 QR을 찍거나 주소를 직접 입력하세요. 같은 와이파이에 있어야 해요.' + (info.password ? ' 처음 열 때 비밀번호를 물어봐요.' : '') });
+  const tip = el('p', { className: 'hint', textContent:
+    '폰 카메라로 QR을 찍거나 주소를 직접 입력하세요.' + (info.lan ? ' 같은 와이파이에 있어야 해요.' : '') + (info.password ? ' 처음 열 때 비밀번호를 물어봐요.' : '') });
   body.replaceChildren(img, list, tip);
+}
+
+function bindAdmin() {
+  $('#admin-btn').onclick = () => (document.body.dataset.admin === 'on' ? closeAdmin() : openAdmin());
+  $('#update-link').onclick = openAdmin;
+  $('#adm-wf-add').onclick = pickWorkflowFile;
+  $('#adm-upd-check').onclick = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true; b.textContent = '확인 중…';
+    try {
+      const r = await api('/api/update/check', { method: 'POST' });
+      if (ADM.info) ADM.info.update = r.update;
+      S.state.update = r.update; onState(S.state);
+      renderAdminUpdate(r);
+    } catch (err) { toast(err.message); }
+    b.disabled = false; b.textContent = '업데이트 확인';
+  };
+  $('#adm-pw').onsubmit = async (e) => {
+    e.preventDefault();
+    const pw = $('#adm-pw-in').value;
+    if (pw.length < 4) return toast('비밀번호는 4글자 이상으로 해 주세요');
+    try { await api('/api/setup/password', { json: { password: pw } }); $('#adm-pw-in').value = ''; toast('비밀번호를 바꿨어요. 폰은 새 비밀번호로 다시 로그인해요'); }
+    catch (err) { toast(err.message); }
+  };
 }
 
 async function checkSetup() {
@@ -1269,7 +1379,6 @@ async function checkSetup() {
     if (!r.ok) return false;
     const s = await r.json();
     if (s.needs_setup && s.local) { location.replace('setup.html'); return true; }
-    $('#setup-link').hidden = !s.local;
   } catch { /* 설정 화면이 없는 구성 */ }
   return false;
 }
