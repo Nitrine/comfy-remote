@@ -1,0 +1,22 @@
+# 내 설정
+config.toml
+# 실행하면 생기는 것
+data/
+cache/
+originals/
+logs/
+temp/
+*.db
+*.log
+# 내 워크플로 (예시 README만 올림)
+workflows/*
+!workflows/README.txt
+# 태그 자동완성 파일 (따로 받기)
+comfy_remote/static/tags.csv
+# 환경
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+*.lnk

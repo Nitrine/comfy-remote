@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Comfy Remote">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<title>Comfy Remote</title>
+</head>
+<body data-tab="make" data-mode="make">
+
+<header class="top">
+  <div class="brand">
+    <div class="row" data-slot="brand"><h1>Comfy Remote</h1></div>
+    <div class="status"><span id="status-dot" class="dot"></span><span id="status-text">연결 중…</span><button id="wake-btn" class="link-btn" type="button" hidden>깨우기</button></div>
+  </div>
+  <div id="mode-switch" class="seg desk-only" role="group" aria-label="모드">
+    <button type="button" data-mode="make">생성</button>
+    <button type="button" data-mode="edit">편집</button>
+  </div>
+  <div id="wf-switch" class="seg" role="group" aria-label="워크플로"></div>
+  <button id="gallery-btn" class="chip-btn desk-only" type="button">갤러리</button>
+  <button id="game-btn" class="chip-btn" type="button">게임 모드</button>
+</header>
+
+<div class="layout">
+  <section class="panel controls" aria-label="생성">
+    <div class="block">
+      <div class="lrow"><span class="label">고정</span><div id="presets" class="row wrap"></div></div>
+      <div class="fixed" id="fixed-box"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="fixed-lines"><span id="fixed-text"></span><span id="fixed-neg" class="fixed-neg" hidden></span></span><button type="button" id="fixed-edit" class="fixed-edit" aria-label="고정 프롬프트 편집"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>
+      <form id="preset-editor" class="preset-editor" hidden>
+        <div class="label-row"><strong id="pe-title" class="pe-title">프리셋 편집</strong><span id="pe-note" class="muted small"></span></div>
+        <label class="pe-field"><span class="muted small">이름</span><input id="pe-label" maxlength="20" autocomplete="off" required></label>
+        <label class="pe-field"><span class="muted small">고정 프롬프트 (매번 프롬프트 앞에 붙어요)</span><textarea id="pe-fixed" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+        <label class="pe-field"><span class="muted small">부정 추가 (이 프리셋일 때만 부정 프롬프트 뒤에 붙어요)</span><textarea id="pe-neg" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+        <label class="pe-check" id="pe-nsfw-row"><input type="checkbox" id="pe-nsfw"> NSFW 프리셋</label>
+        <div class="row wrap pe-actions">
+          <button type="submit" class="pe-save">저장</button>
+          <button type="button" id="pe-cancel">취소</button>
+          <button type="button" id="pe-reset" class="del">기본값으로</button>
+          <button type="button" id="pe-delete" class="del">삭제</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="block">
+      <div class="lrow"><span class="label">캐릭터</span><div id="chars" class="row wrap chiprow"></div></div>
+      <div class="fixed" id="char-box" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="char-text"></span><button type="button" id="char-edit" class="fixed-edit" aria-label="캐릭터 편집"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>
+      <div id="char-manual" class="char-manual" hidden>
+        <label for="char-manual-text" class="muted small">이번에만 쓰는 캐릭터 태그 (저장 안 됨)</label>
+        <textarea id="char-manual-text" rows="2" placeholder="1girl, kayoko (blue archive), black hair, ponytail, red eyes, horns" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button type="button" class="link-btn" id="char-manual-save">이 태그로 캐릭터 저장해두기</button>
+      </div>
+      <form id="char-editor" class="preset-editor" hidden>
+        <div class="label-row"><strong id="ce-title" class="pe-title">새 캐릭터</strong></div>
+        <label class="pe-field"><span class="muted small">이름</span><input id="ce-name" maxlength="20" autocomplete="off" required></label>
+        <label class="pe-field"><span class="muted small">캐릭터 태그 (이름, 작품, 머리·눈, 기본 옷)</span><textarea id="ce-tags" rows="3" placeholder="1girl, kayoko (blue archive), black hair, long hair, ponytail, red eyes, horns" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+        <div class="row wrap pe-actions">
+          <button type="submit" class="pe-save">저장</button>
+          <button type="button" id="ce-cancel">취소</button>
+          <button type="button" id="ce-delete" class="del">삭제</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="block">
+      <div id="ptabs" class="ptabs" role="tablist" aria-label="장면 칸"></div>
+      <div class="label-row"><label for="prompt" id="ptab-label">포즈 · 표정 · 시선</label><span id="prompt-hint" class="muted"></span></div>
+      <div class="prompt-box">
+        <textarea id="prompt" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <div id="suggest" class="suggest" hidden></div>
+      </div>
+      <div id="psum" class="psum"></div>
+      <div data-slot="make-extra"></div>
+      <details class="neg">
+        <summary>부정 프롬프트</summary>
+        <textarea id="negative" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      </details>
+    </div>
+
+    <div class="block">
+      <div class="label-row">
+        <span class="label">비율</span>
+        <div class="seg small" role="group" aria-label="방향">
+          <button type="button" id="ori-portrait">세로</button>
+          <button type="button" id="ori-landscape">가로</button>
+        </div>
+      </div>
+      <div id="ratios" class="ratios"></div>
+      <div class="res"><span id="res-base"></span><span id="res-final"></span></div>
+    </div>
+
+    <div class="block grid2">
+      <div class="card">
+        <span class="muted small">시드</span>
+        <div class="row between"><span id="seed-label">랜덤</span>
+          <button type="button" id="seed-btn" class="icon-btn" aria-label="시드 고정 전환"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+        </div>
+      </div>
+      <div class="card">
+        <span class="muted small">장수</span>
+        <div class="row between">
+          <button type="button" id="count-dec" class="icon-btn" aria-label="장수 줄이기">−</button>
+          <strong id="count">1</strong>
+          <button type="button" id="count-inc" class="icon-btn" aria-label="장수 늘리기">+</button>
+        </div>
+      </div>
+    </div>
+
+    <button id="gen-btn" class="primary" type="button">생성 <span class="kbd">Ctrl + Enter</span></button>
+  </section>
+
+  <section class="panel edit" aria-label="편집">
+    <div class="block">
+      <div class="label-row"><span class="label">원본</span><span id="edit-wf" class="muted"></span></div>
+      <div class="src-box">
+        <img id="src-img" alt="편집할 원본 이미지" decoding="async" hidden>
+        <div id="src-empty" class="empty">편집할 사진을 골라주세요</div>
+        <div id="src-busy" class="src-busy" hidden>올리는 중…</div>
+      </div>
+      <div class="grid2">
+        <label class="btn" for="src-file">사진 선택</label>
+        <button type="button" class="btn" id="src-from-result">선택한 결과 쓰기</button>
+      </div>
+      <input id="src-file" type="file" accept="image/*" hidden>
+    </div>
+
+    <div class="block">
+      <div class="label-row"><label for="edit-prompt">지시문</label><span class="muted">바꿀 것 → 결과 → 유지할 것</span></div>
+      <textarea id="edit-prompt" rows="6" placeholder="Change the background to a rainy night street. Keep the person, face and pose unchanged." autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div data-slot="edit-extra"></div>
+      <div id="edit-chips" class="chips"></div>
+      <p class="hint">칩을 누르면 틀이 들어가요. [ ] 부분만 바꿔 쓰면 돼요.</p>
+    </div>
+
+    <div class="block">
+      <div class="card">
+        <span class="muted small">장수 (시드는 매번 랜덤)</span>
+        <div class="row between">
+          <button type="button" id="edit-count-dec" class="icon-btn" aria-label="장수 줄이기">−</button>
+          <strong id="edit-count">1</strong>
+          <button type="button" id="edit-count-inc" class="icon-btn" aria-label="장수 늘리기">+</button>
+        </div>
+      </div>
+    </div>
+
+    <button id="edit-go" class="primary" type="button">편집하기 <span class="kbd">Ctrl + Enter</span></button>
+  </section>
+
+  <section class="panel viewer" aria-label="결과">
+    <div id="progress" class="progress" hidden>
+      <div class="row between"><strong id="progress-title"></strong><button id="cancel-btn" type="button" class="danger">중단</button></div>
+      <span id="progress-stage" class="mono muted"></span>
+      <div class="bar"><div id="progress-bar"></div></div>
+    </div>
+    <div class="stage">
+      <a id="viewer-link" target="_blank" rel="noopener"><img id="viewer-img" alt="선택한 결과 이미지" decoding="async" hidden></a>
+      <div id="viewer-empty" class="empty">아직 결과가 없어요</div>
+      <span id="viewer-meta" class="meta mono" hidden></span>
+    </div>
+    <div class="row wrap actions">
+      <button type="button" id="fav-btn">즐겨찾기</button>
+      <button type="button" id="regen-btn">다시 생성</button>
+      <button type="button" id="lock-btn">이 시드 고정</button>
+      <button type="button" id="load-btn">프롬프트 불러오기</button>
+      <button type="button" id="to-edit-btn">이 결과로 편집</button>
+      <button type="button" id="del-btn" class="del">목록에서 삭제</button>
+    </div>
+  </section>
+
+  <section class="panel side" aria-label="기록">
+    <div class="label-row">
+      <span class="label">최근 결과</span>
+      <div class="row">
+        <button type="button" id="sel-all" class="link-btn" hidden>전체 선택</button>
+        <button type="button" id="sel-delete" class="link-btn del" hidden>삭제</button>
+        <button type="button" id="sel-toggle" class="link-btn">선택</button>
+      </div>
+    </div>
+    <div id="recent" class="thumbs"></div>
+    <div class="label-row"><span class="label">프롬프트 기록</span></div>
+    <div id="history" class="history"></div>
+  </section>
+</div>
+
+<section id="gallery" class="gallery-page" aria-label="즐겨찾기 갤러리">
+  <div class="gal-head">
+    <div class="row between">
+      <div class="row">
+        <div id="gal-mode" class="seg small" role="group" aria-label="보기">
+          <button type="button" data-mode="fav">즐겨찾기</button>
+          <button type="button" data-mode="all">전체</button>
+        </div>
+        <span id="gal-count" class="muted small"></span>
+      </div>
+      <div class="row">
+        <button type="button" id="gal-sort" class="link-btn">최신순</button>
+        <button type="button" id="gal-close" class="link-btn desk-only">닫기</button>
+      </div>
+    </div>
+    <input id="gal-q" class="text-input" type="search" placeholder="태그 검색 · 여러 개는 쉼표로 (예: red eyes, pixel art)" autocomplete="off">
+    <div id="gal-wf" class="chips"></div>
+  </div>
+  <div id="gal-grid" class="gal-grid"></div>
+  <p id="gal-empty" class="hint gal-empty" hidden></p>
+  <nav id="gal-pager" class="pager" aria-label="페이지"></nav>
+</section>
+
+<dialog id="gal-dlg" class="lightbox" aria-label="즐겨찾기 크게 보기">
+  <div class="lb-body">
+    <div class="lb-img">
+      <button type="button" id="lb-prev" class="lb-nav" aria-label="이전">‹</button>
+      <img id="lb-img" alt="">
+      <button type="button" id="lb-next" class="lb-nav" aria-label="다음">›</button>
+    </div>
+    <div class="lb-info">
+      <div id="lb-meta" class="muted small"></div>
+      <p id="lb-prompt" class="lb-prompt mono"></p>
+      <p id="lb-extra" class="lb-extra mono" hidden></p>
+      <div class="row wrap lb-actions">
+        <button type="button" id="lb-fav" class="btn">★ 즐겨찾기</button>
+        <button type="button" id="lb-load" class="btn">설정 불러오기</button>
+        <button type="button" id="lb-orig" class="btn">원본</button>
+        <button type="button" id="lb-close" class="btn">닫기</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<nav class="tabbar" aria-label="화면 전환">
+  <button type="button" data-go="make">생성</button>
+  <button type="button" data-go="edit">편집</button>
+  <button type="button" data-go="result">결과</button>
+  <button type="button" data-go="side">기록</button>
+  <button type="button" data-go="gallery">갤러리</button>
+</nav>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

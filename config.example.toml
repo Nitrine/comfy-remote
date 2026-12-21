@@ -1,0 +1,32 @@
+# 이 파일을 config.toml 로 복사해서 수정하세요. (경로는 / 로 써도 되고 \\ 로 써도 돼요)
+
+[server]
+host = "127.0.0.1"        # Tailscale serve만 쓰면 그대로. 공유기 내부망에서도 쓰려면 "0.0.0.0"
+port = 8190
+
+[comfy]
+url = "http://127.0.0.1:8188"
+# ComfyUI의 출력 폴더 (--output-directory와 같은 경로). 지정하면 ComfyUI가 꺼져 있어도 지난 결과를 볼 수 있어요
+output_dir = "D:/ComfyOutput"
+# 비워두면: 이미 켜져 있는 ComfyUI(Desktop 앱 등)만 사용. 게임 모드에서는 모델만 내려요.
+# 채우면: 백엔드가 필요할 때 ComfyUI를 띄우고, 게임 모드에서 프로세스까지 종료해요.
+launch_cmd = []
+# 예) launch_cmd = ["F:/ComfyUI/.venv/Scripts/python.exe", "F:/ComfyUI/main.py", "--listen", "127.0.0.1", "--port", "8188", "--output-directory", "D:/ComfyOutput"]
+launch_cwd = ""
+idle_unload_minutes = 20  # 이 시간 동안 생성이 없으면 모델을 VRAM에서 내림 (0 = 끔)
+
+# 백엔드를 파이 같은 다른 기기에서 돌릴 때: ComfyUI PC가 자고 있으면 WOL로 깨워요
+wol_mac = ""              # 예) "AA:BB:CC:DD:EE:FF" (PC에서 ipconfig /all 의 물리적 주소)
+wol_broadcast = "255.255.255.255"
+wake_timeout = 180        # 깨운 뒤 ComfyUI 응답을 기다리는 최대 시간(초)
+
+[paths]
+favorites_dir = ""        # 즐겨찾기 복사 위치 (OneDrive junction 폴더 등)
+store_dir = ""            # 원본 사본 보관 폴더. 예) "originals" (이 폴더 기준) 또는 "/home/계정/originals"
+                          # 정하면 생성이 끝날 때마다 원본을 받아 보관하고, 화면·원본·즐겨찾기를 여기서 읽어요
+                          # → ComfyUI가 있는 PC가 꺼져 있어도 지난 결과를 볼 수 있어요 (백엔드를 다른 기기로 분리할 때 추천)
+store_warn_gb = 10        # 남은 공간이 이보다 적으면 상단 상태에 "저장공간 부족" 표시
+cache_dir = "cache"       # 썸네일 캐시 (SSD 권장)
+db = "data/remote.db"
+
+# 확장 기능을 붙였다면 그 기능의 섹션을 이 아래에 적어요. 코어는 모르는 섹션을 무시해요.
