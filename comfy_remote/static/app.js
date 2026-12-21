@@ -1304,12 +1304,50 @@ function renderAdminUpdate(result) {
   const upd = result ? result.update : i.update;
   if (result && !upd) rows.push(kv('최신 버전', `${result.latest || i.version} · 최신이에요`));
   if (upd) {
-    const a = el('a', { href: upd.url, target: '_blank', rel: 'noopener', className: 'btn sm accent', textContent: `새 버전 ${upd.version} 받기` });
-    rows.push(kv('새 버전', upd.version), el('div', { className: 'row' }, [a]),
-      el('p', { className: 'hint', textContent: '새 zip을 풀고 예전 폴더의 config.toml, data, workflows를 옮기면 그대로 이어서 써요.' }));
+    const notes = el('a', { href: upd.url, target: '_blank', rel: 'noopener', className: 'btn sm', textContent: '바뀐 점 보기' });
+    rows.push(kv('새 버전', upd.version));
+    if (i.portable && i.setup && i.local) {
+      const go = el('button', { type: 'button', className: 'btn sm accent', textContent: '지금 업데이트' });
+      go.onclick = () => installUpdate(upd.version);
+      rows.push(el('div', { className: 'row adm-btns' }, [go, notes]), el('div', { id: 'adm-upd-prog', className: 'hint' }),
+        el('p', { className: 'hint', textContent: '받아서 바꿔 끼운 뒤 다시 켜져요. 설정, 기록, 워크플로는 그대로예요.' }));
+    } else {
+      rows.push(el('div', { className: 'row adm-btns' }, [notes]),
+        el('p', { className: 'hint', textContent: i.portable && !i.local ? '업데이트는 Comfy Remote가 켜진 PC의 관리 탭에서 해요.'
+          : '새 zip을 풀고 예전 폴더의 config.toml, data, workflows를 옮기면 그대로 이어서 써요.' }));
+    }
   }
   if (!i.check_updates && !result) rows.push(el('p', { className: 'hint', textContent: '켤 때 자동 확인은 꺼져 있어요.' }));
   box.replaceChildren(...rows);
+}
+
+async function installUpdate(version) {
+  if (!confirm(`Comfy Remote ${version}로 업데이트할까요?\n받는 동안 잠깐 기다리면 저절로 다시 켜져요.`)) return;
+  const prog = () => $('#adm-upd-prog');
+  const say = (t) => { const p = prog(); if (p) p.textContent = t; };
+  try { await api('/api/update/install', { method: 'POST' }); } catch (e) { toast(e.message); return; }
+  const from = ADM.info.version;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (;;) {
+    await sleep(700);
+    let s;
+    try { s = await api('/api/update/status'); } catch { break; }  // 서버가 내려가면 바꿔 끼우는 중
+    if (s.phase === 'download') say(s.total ? `받는 중 ${Math.floor((s.done / s.total) * 100)}%` : '받는 중…');
+    else if (s.phase === 'verify') say('파일 확인 중…');
+    else if (s.phase === 'extract') say('압축 푸는 중…');
+    else if (s.phase === 'ready') say('바꿔 끼우고 다시 켜는 중…');
+    else if (s.phase === 'error') { say(''); toast(s.error); return; }
+  }
+  say('바꿔 끼우고 다시 켜는 중… (최대 1분쯤)');
+  for (let t = 0; t < 180; t++) {
+    await sleep(1000);
+    try {
+      const s = await api('/api/update/status');
+      if (s.current !== from) { location.reload(); return; }
+      if (t > 20) { say('새 버전을 켜지 못해서 예전 버전으로 돌아왔어요. 까만 창의 메시지를 확인해 주세요.'); return; }
+    } catch { /* 아직 켜지는 중 */ }
+  }
+  say('다시 켜지지 않았어요. 까만 창을 확인해 주세요.');
 }
 
 function renderAdminConfig() {

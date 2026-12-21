@@ -275,3 +275,4 @@ body[data-admin=on] .tabbar button[data-go=admin]{color:var(--accent)}
 .phone-body .hint{text-align:center}
 .adm-pw .row{gap:8px}
 .adm-pw input{flex:1;min-width:0}
+.adm-btns{gap:8px}

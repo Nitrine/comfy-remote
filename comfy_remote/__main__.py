@@ -22,6 +22,9 @@ def run(cfg: Config, app) -> bool:
     server = uvicorn.Server(uvicorn.Config(app, host=cfg.host, port=cfg.port, log_level="info", access_log=False))
     app.state.server = server
     server.run()
+    code = getattr(app.state, "exit_code", 0)
+    if code:  # 앱 안 업데이트: 시작 bat 이 이 코드를 보고 새 버전으로 바꿔 끼워요
+        sys.exit(code)
     return bool(getattr(app.state, "restart", False))
 
 

@@ -24,6 +24,7 @@ from .inspect import add_workflow_file
 from .jobs import GameModeError, JobManager
 from .setup import local_ip, setup_router
 from .update import check_latest
+from .updater import Updater
 from .workflows import PresetError, Registry
 
 log = logging.getLogger("app")
@@ -53,6 +54,7 @@ class Core:
         self.app: FastAPI | None = None
         self.update_info: dict | None = None  # 새 버전이 있으면 {"version", "url"}
         self.setup_enabled = False  # 처음 설정 화면(/setup.html)이 붙어 있는지
+        self.updater = Updater(self)
         self.jobs.state_providers.append(lambda: {"update": self.update_info} if self.update_info else {})
 
     def request_restart(self, delay: float = 0.8):
@@ -237,7 +239,25 @@ def core_router(core: Core) -> APIRouter:
             "setup": core.setup_enabled,
             "check_updates": cfg.check_updates,
             "update": core.update_info,
+            "portable": core.updater.root is not None,
         }
+
+    @r.post("/api/update/install")
+    async def update_install(request: Request):
+        if not is_local(request.client.host if request.client else None):
+            raise HTTPException(403, "업데이트는 Comfy Remote가 켜진 PC에서 해 주세요")
+        if not core.setup_enabled:
+            raise HTTPException(403, "이 구성에서는 앱 안 업데이트를 쓰지 않아요")
+        if jobs.active_jobs():
+            raise HTTPException(409, "생성 중인 작업이 끝난 뒤에 업데이트해 주세요")
+        try:
+            return core.updater.start(core.cfg.update_repo, __version__)
+        except RuntimeError as e:
+            raise HTTPException(422, str(e))
+
+    @r.get("/api/update/status")
+    async def update_status():
+        return {"current": __version__, **core.updater.status()}
 
     @r.post("/api/update/check")
     async def update_check():

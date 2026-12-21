@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 
 import httpx
 
 log = logging.getLogger("update")
+
+# 테스트용으로 바꿀 수 있어요 (가짜 릴리스 서버)
+API = os.environ.get("COMFY_REMOTE_UPDATE_API", "https://api.github.com").rstrip("/")
 
 
 def parse_version(v: str) -> tuple[int, ...]:
@@ -20,7 +24,7 @@ async def check_latest(repo: str, current: str, quiet: bool = True) -> dict | No
     try:
         async with httpx.AsyncClient(timeout=8, headers={"Accept": "application/vnd.github+json",
                                                          "User-Agent": "comfy-remote"}) as c:
-            r = await c.get(f"https://api.github.com/repos/{repo}/releases/latest")
+            r = await c.get(f"{API}/repos/{repo}/releases/latest")
             if r.status_code != 200:
                 return None if quiet else {"error": f"GitHub 응답 {r.status_code}"}
             d = r.json()
