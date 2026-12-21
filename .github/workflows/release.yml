@@ -1,0 +1,38 @@
+# 태그(v0.2.0 처럼)를 올리면 Windows 포터블 zip을 만들어 GitHub 릴리스에 올려요.
+# 손으로 돌리면(Run workflow) zip만 만들어서 Actions 결과물(artifact)로 남겨요.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          if ("v$v" -ne "$env:GITHUB_REF_NAME") { throw "pyproject 버전 v$v 와 태그 $env:GITHUB_REF_NAME 가 달라요" }
+      - name: Build portable zip
+        run: python scripts/build_portable.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portable
+          path: dist/*.zip
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" (Get-ChildItem dist/*.zip).FullName --title "Comfy Remote $env:GITHUB_REF_NAME" --notes-file docs/release-notes.md

@@ -12,6 +12,12 @@ FastAPI 프로세스 하나가 웹 화면, API, 진행률 중계를 맡아요.
 
 ## 1. 설치
 
+**친구에게 줄 때·그냥 쓰고 싶을 때:** [Releases](https://github.com/Nitrine/comfy-remote/releases)에서 `ComfyRemote-…-win64.zip`을 받아 풀고
+`Comfy Remote 시작.bat`을 실행하면 돼요. 파이썬이 들어 있고, 처음 설정 화면이 열려요.
+zip은 `python scripts/build_portable.py`로 만들고, `v*` 태그를 올리면 GitHub Actions가 만들어 릴리스에 올려요.
+
+**소스에서 실행:**
+
 1. Python 3.11 이상을 설치해요. 설치할 때 "Add to PATH"를 체크하세요.
    ComfyUI의 파이썬 환경과는 **따로** 씁니다.
 2. 이 폴더를 SSD의 원하는 곳에 둡니다. 예: `F:\comfy-remote`
@@ -97,7 +103,7 @@ a1111 tagcomplete 확장의 `danbooru.csv`를 받아서 `comfy_remote/static/tag
 
 ## 5. 편집 (원본 사진 + 지시문)
 
-`kind`가 `"edit"`인 워크플로(예: `klein_edit.json` + `klein_edit.map.json`)가 등록돼 있으면 편집 화면이 켜져요.
+`kind`가 `"edit"`인 워크플로(예: `my_edit.json` + `my_edit.map.json`)가 등록돼 있으면 편집 화면이 켜져요.
 폰에서는 하단 **편집** 탭, PC에서는 위쪽 **생성 | 편집** 전환이에요.
 
 - **원본 고르기:** "사진 선택"으로 폰 사진을 올리거나, 결과 화면의 **이 결과로 편집** 버튼으로 방금 뽑은 그림을 원본으로 보낼 수 있어요.
