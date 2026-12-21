@@ -493,7 +493,7 @@ class JobManager:
 
         def make():
             out.parent.mkdir(parents=True, exist_ok=True)
-            tmp = out.with_suffix(".tmp")
+            tmp = out.with_name(f"{out.stem}.{uuid.uuid4().hex[:8]}.tmp")  # 같은 그림을 동시에 만들어도 안 겹치게
             with Image.open(io.BytesIO(data)) as im:
                 im.thumbnail((max_side, max_side), Image.LANCZOS)
                 im.convert("RGB").save(tmp, "WEBP", quality=quality, method=4)
@@ -521,7 +521,7 @@ class JobManager:
 
         def make():
             out.parent.mkdir(parents=True, exist_ok=True)
-            tmp = out.with_suffix(".tmp")
+            tmp = out.with_name(f"{out.stem}.{uuid.uuid4().hex[:8]}.tmp")  # 같은 그림을 동시에 만들어도 안 겹치게
             with Image.open(io.BytesIO(data)) as im:
                 im = ImageOps.exif_transpose(im)  # 폰 사진 회전 정보 반영
                 im.thumbnail((1024, 1024), Image.LANCZOS)
