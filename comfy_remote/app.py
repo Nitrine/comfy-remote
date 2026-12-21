@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import logging
 from contextlib import asynccontextmanager
 
@@ -56,6 +57,11 @@ class Core:
         self.update_info: dict | None = None  # 새 버전이 있으면 {"version", "url"}
         self.setup_enabled = False  # 처음 설정 화면(/setup.html)이 붙어 있는지
         self.updater = Updater(self)
+        # 확장 기능이 자기 방식의 업데이트를 맡길 때 (예: git 으로 올리는 서버). 아래 메서드를 가진 객체:
+        #   start(repo, current) -> dict, status() -> dict, async check(repo, current) -> {"latest", "update"}
+        #   allow_remote: bool (이 PC 밖에서도 업데이트 버튼 허용), label: str (화면 안내)
+        self.update_provider = None
+        self.boot_id = f"{time.time():.3f}"  # 다시 켜졌는지 화면이 알아보는 값
         self.jobs.state_providers.append(lambda: {"update": self.update_info} if self.update_info else {})
 
     def request_restart(self, delay: float = 0.8):
@@ -241,30 +247,42 @@ def core_router(core: Core) -> APIRouter:
             "check_updates": cfg.check_updates,
             "update": core.update_info,
             "portable": core.updater.root is not None,
+            "can_update": can_update(request),
+            "update_label": getattr(core.update_provider, "label", ""),
             "launch_cmd": bool(cfg.launch_cmd),
             "hide_console": cfg.hide_console,
         }
 
+    def can_update(request: Request) -> bool:
+        local = is_local(request.client.host if request.client else None)
+        p = core.update_provider
+        if p:
+            return local or bool(getattr(p, "allow_remote", False))
+        return local and core.setup_enabled and core.updater.root is not None
+
+    def updater():
+        return core.update_provider or core.updater
+
     @r.post("/api/update/install")
     async def update_install(request: Request):
-        if not is_local(request.client.host if request.client else None):
-            raise HTTPException(403, "업데이트는 Comfy Remote가 켜진 PC에서 해 주세요")
-        if not core.setup_enabled:
-            raise HTTPException(403, "이 구성에서는 앱 안 업데이트를 쓰지 않아요")
+        if not can_update(request):
+            raise HTTPException(403, "여기서는 앱 안 업데이트를 할 수 없어요 (Comfy Remote가 켜진 PC의 관리 탭에서 해 주세요)")
         if jobs.active_jobs():
             raise HTTPException(409, "생성 중인 작업이 끝난 뒤에 업데이트해 주세요")
         try:
-            return core.updater.start(core.cfg.update_repo, __version__)
+            return updater().start(core.cfg.update_repo, __version__)
         except RuntimeError as e:
             raise HTTPException(422, str(e))
 
     @r.get("/api/update/status")
     async def update_status():
-        return {"current": __version__, **core.updater.status()}
+        return {"current": __version__, "boot": core.boot_id, **updater().status()}
 
     @r.post("/api/update/check")
     async def update_check():
-        info = await check_latest(core.cfg.update_repo, __version__, quiet=False)
+        p = core.update_provider
+        info = await (p.check(core.cfg.update_repo, __version__) if p and hasattr(p, "check")
+                      else check_latest(core.cfg.update_repo, __version__, quiet=False))
         if "error" in info:
             raise HTTPException(502, info["error"])
         core.update_info = info.get("update")

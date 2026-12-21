@@ -1306,14 +1306,15 @@ function renderAdminUpdate(result) {
   if (upd) {
     const notes = el('a', { href: upd.url, target: '_blank', rel: 'noopener', className: 'btn sm', textContent: '바뀐 점 보기' });
     rows.push(kv('새 버전', upd.version));
-    if (i.portable && i.setup && i.local) {
+    if (i.can_update) {
       const go = el('button', { type: 'button', className: 'btn sm accent', textContent: '지금 업데이트' });
       go.onclick = () => installUpdate(upd.version);
       rows.push(el('div', { className: 'row adm-btns' }, [go, notes]), el('div', { id: 'adm-upd-prog', className: 'hint' }),
-        el('p', { className: 'hint', textContent: '받아서 바꿔 끼운 뒤 다시 켜져요. 설정, 기록, 워크플로는 그대로예요.' }));
+        el('p', { className: 'hint', textContent: i.update_label || '받아서 바꿔 끼운 뒤 다시 켜져요. 설정, 기록, 워크플로는 그대로예요.' }));
     } else {
       rows.push(el('div', { className: 'row adm-btns' }, [notes]),
-        el('p', { className: 'hint', textContent: !i.setup ? '이 서버는 앱 안 업데이트를 쓰지 않아요. 서버를 관리하는 쪽에서 직접 올려요.'
+        el('p', { className: 'hint', textContent: i.update_label ? i.update_label + ' (Comfy Remote가 켜진 기기에서 열면 버튼이 나와요)'
+          : !i.setup ? '이 서버는 앱 안 업데이트를 쓰지 않아요. 서버를 관리하는 쪽에서 직접 올려요.'
           : i.portable && !i.local ? '업데이트는 Comfy Remote가 켜진 PC의 관리 탭에서 해요.'
           : !i.portable ? '소스 폴더로 실행 중이에요. git pull 뒤 run.bat으로 다시 켜면 돼요.'
           : '새 zip을 풀고 예전 폴더의 config.toml, data, workflows를 옮기면 그대로 이어서 써요.' }));
@@ -1327,8 +1328,8 @@ async function installUpdate(version) {
   if (!confirm(`Comfy Remote ${version}로 업데이트할까요?\n받는 동안 잠깐 기다리면 저절로 다시 켜져요.`)) return;
   const prog = () => $('#adm-upd-prog');
   const say = (t) => { const p = prog(); if (p) p.textContent = t; };
-  try { await api('/api/update/install', { method: 'POST' }); } catch (e) { toast(e.message); return; }
-  const from = ADM.info.version;
+  let from;
+  try { from = (await api('/api/update/status')).boot; await api('/api/update/install', { method: 'POST' }); } catch (e) { toast(e.message); return; }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (;;) {
     await sleep(700);
@@ -1338,6 +1339,8 @@ async function installUpdate(version) {
     else if (s.phase === 'verify') say('파일 확인 중…');
     else if (s.phase === 'extract') say('압축 푸는 중…');
     else if (s.phase === 'ready') say('바꿔 끼우고 다시 켜는 중…');
+    else if (s.phase === 'wait') say('진행 중인 생성이 끝나길 기다리는 중…');
+    else if (s.phase === 'install') say(s.detail || '설치 중…');
     else if (s.phase === 'error') { say(''); toast(s.error); return; }
   }
   say('바꿔 끼우고 다시 켜는 중… (최대 1분쯤)');
@@ -1345,7 +1348,7 @@ async function installUpdate(version) {
     await sleep(1000);
     try {
       const s = await api('/api/update/status');
-      if (s.current !== from) { location.reload(); return; }
+      if (s.boot !== from) { location.reload(); return; }
       if (t > 20) { say('새 버전을 켜지 못해서 예전 버전으로 돌아왔어요. 까만 창의 메시지를 확인해 주세요.'); return; }
     } catch { /* 아직 켜지는 중 */ }
   }
