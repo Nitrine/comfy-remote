@@ -2,6 +2,9 @@
 
 ComfyUI를 폰·PC 브라우저에서 편하게 쓰기 위한 프론트 + 백엔드입니다.
 
+> 🤖 **이 프로젝트는 Anthropic의 AI [Claude](https://claude.ai)로 만들었어요.**
+> 코드, 화면, 설정 마법사, 업데이터, 문서, 릴리스 빌드까지 대부분을 Claude가 작성했고, 기획·방향 결정·테스트는 사람이 했어요.
+
 <p align="center"><img src="docs/images/main-pc.png" alt="생성 화면" width="760"></p>
 
 **바로 쓰기:** [Releases](https://github.com/Nitrine/comfy-remote/releases/latest)에서 zip을 받아 풀고 `Comfy Remote 시작.bat`을 실행하세요.
@@ -235,3 +238,9 @@ logs/                  comfyui.log, app.log
 ```
 
 설정·데이터 폴더는 실행한 폴더 기준이에요. 다른 곳에 두려면 환경변수 `COMFY_REMOTE_HOME` 을 지정하세요.
+
+## 만든 방법
+
+이 프로젝트는 Anthropic의 AI **Claude**(Claude Code)로 만들었어요.
+기능 아이디어와 방향은 사람이 정하고, 코드 작성·테스트·문서·릴리스 작업은 Claude가 맡았어요.
+커밋 메시지의 `Co-Authored-By: Claude` 줄이 Claude가 함께 작성한 커밋이에요.
