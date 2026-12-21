@@ -24,10 +24,9 @@ from pydantic import BaseModel
 
 from . import __version__
 from .auth import COOKIE, check_password, cookie_token, hash_password, is_local
-from .config import PACKAGE_DIR, STATIC_DIR, safe_folder
+from .config import PACKAGE_DIR, STATIC_DIR
 from .db import Job
-from .inspect import suggest
-from .workflows import load_graph
+from .inspect import add_workflow_file
 
 log = logging.getLogger("setup")
 
@@ -445,30 +444,10 @@ def setup_router(core) -> APIRouter:
     @r.post("/api/setup/upload-workflow")
     async def upload_workflow(request: Request, file: UploadFile = File(...)):
         local_only(request)
-        data = await file.read()
-        key = safe_folder(Path(file.filename or "workflow").stem).replace(" ", "_").lower() or "workflow"
-        key = re.sub(r"[^\w-]", "", key) or "workflow"
-        tmp = cfg.workflows_dir / f".{key}.upload"
-        cfg.workflows_dir.mkdir(parents=True, exist_ok=True)
-        tmp.write_bytes(data)
         try:
-            g = load_graph(tmp)
-            if not isinstance(g, dict) or not g:
-                raise ValueError("비어 있는 워크플로예요")
-        except (ValueError, json.JSONDecodeError) as e:
-            raise HTTPException(422, str(e) if isinstance(e, ValueError) and str(e) else "JSON 파일이 아니에요")
-        finally:
-            tmp.unlink(missing_ok=True)
-        n = 2
-        base = key
-        while (cfg.workflows_dir / f"{key}.map.json").exists():
-            key = f"{base}_{n}"
-            n += 1
-        (cfg.workflows_dir / f"{key}.json").write_text(json.dumps(g, ensure_ascii=False, indent=2), encoding="utf-8")
-        m = suggest(g, key, f"{key}.json")
-        m["name"] = Path(file.filename or key).stem
-        (cfg.workflows_dir / f"{key}.map.json").write_text(json.dumps(m, ensure_ascii=False, indent=2),
-                                                          encoding="utf-8")
+            key, m = add_workflow_file(cfg.workflows_dir, file.filename or "workflow", await file.read())
+        except ValueError as e:
+            raise HTTPException(422, str(e))
         core.registry.reload()
         wf = core.registry.get(key)
         return {"key": key, "name": m["name"], "kind": m["kind"], "inputs": sorted(m["inputs"]),

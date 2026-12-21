@@ -20,6 +20,7 @@ from .comfy import ComfyClient, ComfyError, ComfyProcess
 from .config import STATIC_DIR, Config
 from .db import DB
 from .ext import Extension
+from .inspect import add_workflow_file
 from .jobs import GameModeError, JobManager
 from .setup import setup_router
 from .update import check_latest
@@ -125,7 +126,20 @@ def core_router(core: Core) -> APIRouter:
 
     @r.get("/api/workflows")
     async def list_workflows():
+        registry.refresh_if_changed()  # workflows 폴더에 파일을 넣기만 해도 나타나게
         return [w.public() for w in registry.items.values()]
+
+    @r.post("/api/workflows/upload")
+    async def upload_workflow(file: UploadFile = File(...)):
+        """ComfyUI에서 내보내기(API)로 저장한 JSON을 올리면 매핑 초안까지 만들어 바로 등록"""
+        try:
+            key, _ = add_workflow_file(registry.dir, file.filename or "workflow", await file.read())
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        registry.reload()
+        wf = registry.get(key)
+        return {"key": key, "workflow": wf.public() if wf else None,
+                "workflows": [w.public() for w in registry.items.values()]}
 
     @r.post("/api/workflows/reload")
     async def reload_workflows():

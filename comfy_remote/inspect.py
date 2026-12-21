@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -127,6 +128,34 @@ def suggest(g: dict, key: str, wf_file: str) -> dict:
             "basic": {"label": "기본", "fixed": fixed_text if isinstance(fixed_text, str) else ""},
         },
     }
+
+
+def add_workflow_file(directory: Path, filename: str, data: bytes) -> tuple[str, dict]:
+    """올린 API 워크플로 JSON을 workflows 폴더에 저장하고 map.json 초안까지 만들어요. (키, 매핑) 을 돌려줘요.
+    형식이 이상하면 ValueError"""
+    try:
+        g = json.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("JSON 파일이 아니에요")
+    if isinstance(g, dict) and isinstance(g.get("prompt"), dict):
+        g = g["prompt"]
+    if not isinstance(g, dict) or not g:
+        raise ValueError("비어 있는 워크플로예요")
+    if "nodes" in g and "links" in g:
+        raise ValueError("일반 저장 형식이에요. ComfyUI에서 워크플로 → 내보내기(API)로 다시 저장해 주세요")
+    if not all(isinstance(n, dict) and "class_type" in n for n in g.values()):
+        raise ValueError("ComfyUI API 워크플로 형식이 아니에요")
+    stem = Path(filename or "workflow").stem
+    base = re.sub(r"[^\w-]", "_", stem).strip("_").lower()[:40] or "workflow"
+    key, n = base, 2
+    while (directory / f"{key}.map.json").exists() or (directory / f"{key}.json").exists():
+        key, n = f"{base}_{n}", n + 1
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{key}.json").write_text(json.dumps(g, ensure_ascii=False, indent=2), encoding="utf-8")
+    m = suggest(g, key, f"{key}.json")
+    m["name"] = stem[:30]
+    (directory / f"{key}.map.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+    return key, m
 
 
 def main(argv: list[str]):

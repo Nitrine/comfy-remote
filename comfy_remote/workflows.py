@@ -191,6 +191,7 @@ class Registry:
         self.ov_path = overrides_path
         self.overrides: dict[str, dict[str, dict]] = {}
         self.items: dict[str, Workflow] = {}
+        self._sig: tuple = ()
         self._load_overrides()
         self.reload()
 
@@ -249,10 +250,51 @@ class Registry:
         self._save_overrides()
         wf.apply_overrides(ov)
 
+    def _signature(self) -> tuple:
+        try:
+            return tuple(sorted((p.name, p.stat().st_mtime_ns) for p in self.dir.glob("*.json")))
+        except OSError:
+            return ()
+
+    def refresh_if_changed(self) -> bool:
+        """workflows 폴더가 바뀌었으면 다시 읽기 (파일을 넣기만 해도 화면에 나타나게)"""
+        if self._signature() != self._sig:
+            self.reload()
+            return True
+        return False
+
+    def _auto_map(self):
+        """map.json 없이 넣은 API 워크플로 JSON에 매핑 초안을 만들어 줌"""
+        from .inspect import suggest  # inspect 가 이 모듈을 가져다 써서 여기서 늦게 가져와요
+        used = set()
+        for mp in self.dir.glob("*.map.json"):
+            try:
+                used.add(json.loads(mp.read_text(encoding="utf-8")).get("workflow", mp.name[:-len(".map.json")] + ".json"))
+            except Exception:
+                used.add(mp.name[:-len(".map.json")] + ".json")
+        for p in sorted(self.dir.glob("*.json")):
+            if p.name.endswith(".map.json") or p.name in used:
+                continue
+            try:
+                g = load_graph(p)
+                if not g or not all(isinstance(n, dict) and "class_type" in n for n in g.values()):
+                    continue
+            except Exception as e:
+                log.warning("[%s] 워크플로로 읽지 못했어요: %s", p.name, e)
+                continue
+            m = suggest(g, p.stem, p.name)
+            m["name"] = p.stem
+            p.with_name(f"{p.stem}.map.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+            log.info("[%s] 매핑이 없어서 초안을 만들었어요 (%s.map.json)", p.name, p.stem)
+
     def reload(self):
         self._load_overrides()
         items = {}
         self.dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self._auto_map()
+        except Exception:
+            log.exception("매핑 초안 만들기 실패")
         for mp in sorted(self.dir.glob("*.map.json")):
             key = mp.name[: -len(".map.json")]
             try:
@@ -267,6 +309,7 @@ class Registry:
             except Exception as e:
                 log.error("[%s] 불러오기 실패: %s", key, e)
         self.items = dict(sorted(items.items(), key=lambda kv: (kv[1].order, kv[0])))
+        self._sig = self._signature()
         log.info("워크플로 %d개: %s", len(self.items), ", ".join(self.items) or "-")
 
     def get(self, key: str | None) -> Workflow | None:

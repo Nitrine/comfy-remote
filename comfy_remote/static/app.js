@@ -125,6 +125,31 @@ function renderWorkflows() {
     b.onclick = () => { S.wf = w.key; store.set('wf', w.key); closePresetEditor(); renderAll(); };
     box.append(b);
   }
+  const add = el('button', { type: 'button', textContent: '+', className: 'wf-add', title: '워크플로 추가 (ComfyUI에서 내보내기(API)로 저장한 JSON)' });
+  add.setAttribute('aria-label', '워크플로 추가');
+  add.onclick = pickWorkflowFile;
+  box.append(add);
+}
+
+function pickWorkflowFile() {
+  const input = el('input', { type: 'file', accept: '.json,application/json' });
+  input.onchange = async () => {
+    const f = input.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const r = await api('/api/workflows/upload', { method: 'POST', body: fd });
+      S.workflows = r.workflows;
+      const w = r.workflow;
+      if (w && w.kind === 'txt2img') { S.wf = w.key; store.set('wf', w.key); }
+      renderAll();
+      if (!w) toast('올렸지만 불러오지 못했어요. 파일을 확인해 주세요');
+      else if (w.problems.length) toast(`'${w.name}' 추가했어요. 매핑 확인 필요: ${w.problems[0]}`);
+      else toast(w.kind === 'edit' ? `'${w.name}' 추가했어요 (편집 탭에서 써요)` : `'${w.name}' 추가했어요`);
+    } catch (e) { toast(e.message); }
+  };
+  input.click();
 }
 
 function renderPresets() {
