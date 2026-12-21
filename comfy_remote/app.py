@@ -13,12 +13,16 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import __version__
+from .auth import AuthMiddleware
 from .characters import CharacterError, CharacterStore
 from .comfy import ComfyClient, ComfyError, ComfyProcess
 from .config import STATIC_DIR, Config
 from .db import DB
 from .ext import Extension
 from .jobs import GameModeError, JobManager
+from .setup import setup_router
+from .update import check_latest
 from .workflows import PresetError, Registry
 
 log = logging.getLogger("app")
@@ -46,6 +50,16 @@ class Core:
         self.state_refreshers: list = []  # async () -> None. /api/state 응답 직전에 확장이 값 새로고침
         self.extensions: list[Extension] = []
         self.app: FastAPI | None = None
+        self.update_info: dict | None = None  # 새 버전이 있으면 {"version", "url"}
+        self.jobs.state_providers.append(lambda: {"update": self.update_info} if self.update_info else {})
+
+    def request_restart(self, delay: float = 0.8):
+        """설정을 바꾼 뒤 다시 켜기 (python -m comfy_remote 로 띄웠을 때만 다시 켜져요)"""
+        app = self.app
+        app.state.restart = True
+        server = getattr(app.state, "server", None)
+        if server:
+            asyncio.get_running_loop().call_later(delay, lambda: setattr(server, "should_exit", True))
 
     def job_or_404(self, job_id: str):
         job = self.jobs.get(job_id)
@@ -365,14 +379,29 @@ def core_router(core: Core) -> APIRouter:
 
 
 def create_app(cfg: Config, extensions: list[Extension] | tuple = (), ui_path: str = "/",
-               title: str = "Comfy Remote") -> FastAPI:
-    """ui_path: 생성 화면을 걸 주소. "/" 면 첫 화면, "/comfy" 처럼 주면 그 아래 (첫 화면은 확장이 씀)"""
+               title: str = "Comfy Remote", setup: bool = True) -> FastAPI:
+    """ui_path: 생성 화면을 걸 주소. "/" 면 첫 화면, "/comfy" 처럼 주면 그 아래 (첫 화면은 확장이 씀)
+    setup: 처음 설정 마법사(/setup.html, /api/setup/*)와 로그인 화면을 붙일지"""
     core = Core(cfg)
     core.extensions = list(extensions)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         await core.jobs.start()
+        if cfg.launch_on_start and core.proc.cmd:
+            async def launch():
+                if not await core.comfy.ping():
+                    try:
+                        await core.proc.start()
+                    except ComfyError as e:
+                        log.warning("ComfyUI 자동 실행 실패: %s", e)
+            asyncio.create_task(launch())
+        if cfg.check_updates and cfg.update_repo:
+            async def check():
+                core.update_info = await check_latest(cfg.update_repo, __version__)
+                if core.update_info:
+                    await core.jobs.broadcast_state()
+            asyncio.create_task(check())
         for e in core.extensions:
             try:
                 await e.startup(core)
@@ -389,8 +418,12 @@ def create_app(cfg: Config, extensions: list[Extension] | tuple = (), ui_path: s
 
     app = FastAPI(lifespan=lifespan, title=title)
     app.state.core = core
+    app.state.restart = False
     core.app = app
+    app.add_middleware(AuthMiddleware, cfg=cfg)
     app.include_router(core_router(core))
+    if setup:
+        app.include_router(setup_router(core))
     for e in core.extensions:  # 확장 라우트·정적 파일은 코어 화면(/ 전체를 받는 mount)보다 먼저
         e.setup(core)
         log.info("확장 기능: %s", e.name)

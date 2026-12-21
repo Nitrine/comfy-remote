@@ -50,13 +50,23 @@ class Config:
     home: Path = field(default_factory=default_home)
     raw: dict = field(default_factory=dict)  # config.toml 전체 (확장 기능이 자기 섹션을 읽음)
 
+    exists: bool = False            # config.toml 이 있었는지 (없으면 처음 설정 화면으로 안내)
+
     host: str = "127.0.0.1"
     port: int = 8190
+    password_hash: str = ""         # 정하면 이 PC 밖(폰 등)에서 열 때 비밀번호를 물어요
+    secret: str = ""                # 로그인 쿠키 서명용
+
+    lang: str = "ko"
+    check_updates: bool = True
+    update_repo: str = "Nitrine/comfy-remote"
+    open_browser: bool = False      # 켤 때 브라우저로 화면 열기
 
     comfy_url: str = "http://127.0.0.1:8188"
     output_dir: str = ""
     launch_cmd: list[str] = field(default_factory=list)
     launch_cwd: str = ""
+    launch_on_start: bool = False   # Comfy Remote를 켤 때 ComfyUI도 같이 켜기 (launch_cmd 필요)
     idle_unload_minutes: int = 20
     wol_mac: str = ""                    # ComfyUI PC의 MAC. 적으면 꺼져 있을 때 매직 패킷으로 깨움
     wol_broadcast: str = "255.255.255.255"
@@ -91,16 +101,24 @@ def load_config(path: str | Path | None = None, home: str | Path | None = None) 
     if not path.exists():
         return Config(home=home)
     d = tomllib.loads(path.read_text(encoding="utf-8"))
-    cfg = Config(home=home, raw=d)
-    s, c, p = (d.get(k, {}) for k in ("server", "comfy", "paths"))
+    cfg = Config(home=home, raw=d, exists=True)
+    s, c, p, a = (d.get(k, {}) for k in ("server", "comfy", "paths", "app"))
 
     cfg.host = s.get("host", cfg.host)
     cfg.port = int(s.get("port", cfg.port))
+    cfg.password_hash = str(s.get("password_hash", ""))
+    cfg.secret = str(s.get("secret", ""))
+
+    cfg.lang = str(a.get("lang", cfg.lang))
+    cfg.check_updates = bool(a.get("check_updates", cfg.check_updates))
+    cfg.update_repo = str(a.get("update_repo", cfg.update_repo))
+    cfg.open_browser = bool(a.get("open_browser", cfg.open_browser))
 
     cfg.comfy_url = c.get("url", cfg.comfy_url)
     cfg.output_dir = c.get("output_dir", "")
     cfg.launch_cmd = list(c.get("launch_cmd", []))
     cfg.launch_cwd = c.get("launch_cwd", "")
+    cfg.launch_on_start = bool(c.get("launch_on_start", False))
     cfg.idle_unload_minutes = int(c.get("idle_unload_minutes", cfg.idle_unload_minutes))
     mac = str(c.get("wol_mac", "")).strip()
     if mac:

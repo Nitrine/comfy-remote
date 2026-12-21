@@ -424,6 +424,9 @@ function onState(st) {
   else if (st.wol) { dot.classList.add('bad'); txt.textContent = 'AI서버 자는 중 · 생성하면 깨움'; }
   else { dot.classList.add('bad'); txt.textContent = st.launch_configured ? 'ComfyUI 꺼짐 · 생성하면 자동 실행' : 'ComfyUI 꺼짐'; }
   if (st.store_low) { dot.classList.add('warn'); txt.textContent += ' · 저장공간 부족'; }
+  const up = $('#update-link');
+  up.hidden = !st.update;
+  if (st.update) { up.href = st.update.url; up.textContent = `새 버전 ${st.update.version}`; }
   $('#wake-btn').hidden = !(st.wol && !st.comfy_up && !st.waking && !st.game_mode);
   const g = $('#game-btn');
   g.classList.toggle('on', st.game_mode);
@@ -1206,7 +1209,20 @@ function bind() {
   });
 }
 
+async function checkSetup() {
+  // 처음 실행이면 설정 화면으로. 설정 버튼은 Comfy Remote가 켜진 PC에서만 보여요
+  try {
+    const r = await fetch('/api/setup/status', { cache: 'no-store' });
+    if (!r.ok) return false;
+    const s = await r.json();
+    if (s.needs_setup && s.local) { location.replace('setup.html'); return true; }
+    $('#setup-link').hidden = !s.local;
+  } catch { /* 설정 화면이 없는 구성 */ }
+  return false;
+}
+
 async function init() {
+  if (await checkSetup()) return;
   bind();
   try {
     S.workflows = await api('/api/workflows');

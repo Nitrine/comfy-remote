@@ -3,6 +3,7 @@
 [server]
 host = "127.0.0.1"        # Tailscale serve만 쓰면 그대로. 공유기 내부망에서도 쓰려면 "0.0.0.0"
 port = 8190
+# host 를 "0.0.0.0" 으로 열 때는 처음 설정 화면(/setup.html)에서 비밀번호를 정하세요 (password_hash, secret 이 여기 저장돼요)
 
 [comfy]
 url = "http://127.0.0.1:8188"
@@ -13,6 +14,7 @@ output_dir = "D:/ComfyOutput"
 launch_cmd = []
 # 예) launch_cmd = ["F:/ComfyUI/.venv/Scripts/python.exe", "F:/ComfyUI/main.py", "--listen", "127.0.0.1", "--port", "8188", "--output-directory", "D:/ComfyOutput"]
 launch_cwd = ""
+launch_on_start = false   # true: Comfy Remote를 켤 때 ComfyUI도 같이 켜요 (launch_cmd 필요)
 idle_unload_minutes = 20  # 이 시간 동안 생성이 없으면 모델을 VRAM에서 내림 (0 = 끔)
 
 # 백엔드를 파이 같은 다른 기기에서 돌릴 때: ComfyUI PC가 자고 있으면 WOL로 깨워요
@@ -28,5 +30,10 @@ store_dir = ""            # 원본 사본 보관 폴더. 예) "originals" (이 �
 store_warn_gb = 10        # 남은 공간이 이보다 적으면 상단 상태에 "저장공간 부족" 표시
 cache_dir = "cache"       # 썸네일 캐시 (SSD 권장)
 db = "data/remote.db"
+
+[app]
+lang = "ko"
+check_updates = true      # 켤 때 GitHub 릴리스에서 새 버전 확인 (알려만 줌)
+open_browser = false      # 켤 때 브라우저로 화면 열기
 
 # 확장 기능을 붙였다면 그 기능의 섹션을 이 아래에 적어요. 코어는 모르는 섹션을 무시해요.

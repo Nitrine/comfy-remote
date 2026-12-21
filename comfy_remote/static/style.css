@@ -15,7 +15,9 @@ textarea:focus{outline:none;border-color:var(--accent)}
 
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;border-bottom:1px solid #1F232B;padding-top:max(12px,env(safe-area-inset-top))}
 .brand{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-#gallery-btn,#game-btn{order:2}
+#gallery-btn,#game-btn,#update-link,#setup-link{order:2}
+.update-link{border-color:var(--accent);color:var(--accent);text-decoration:none}
+#setup-link{text-decoration:none}
 #wf-switch{order:3;flex-basis:100%}
 #wf-switch button{flex:1}
 .brand h1{margin:0;font-size:18px}

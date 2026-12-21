@@ -78,13 +78,21 @@ class DB:
             self.conn.execute("ALTER TABLE jobs ADD COLUMN shared TEXT DEFAULT '[]'")
         self.conn.commit()
 
+    @staticmethod
+    def _values(j: Job) -> tuple:
+        return (j.id, j.group, j.workflow, j.source, json.dumps(j.params, ensure_ascii=False), j.status,
+                j.stage, j.prompt_id, json.dumps(j.images, ensure_ascii=False), j.error, j.created,
+                j.finished, int(j.fav), int(j.hidden), json.dumps(j.shared, ensure_ascii=False))
+
+    _INSERT = f"INSERT OR REPLACE INTO jobs ({','.join(COLUMNS)}) VALUES ({','.join('?' * len(COLUMNS))})"
+
     def save(self, j: Job):
-        self.conn.execute(
-            f"INSERT OR REPLACE INTO jobs ({','.join(COLUMNS)}) VALUES ({','.join('?' * len(COLUMNS))})",
-            (j.id, j.group, j.workflow, j.source, json.dumps(j.params, ensure_ascii=False), j.status,
-             j.stage, j.prompt_id, json.dumps(j.images, ensure_ascii=False), j.error, j.created,
-             j.finished, int(j.fav), int(j.hidden), json.dumps(j.shared, ensure_ascii=False)),
-        )
+        self.conn.execute(self._INSERT, self._values(j))
+        self.conn.commit()
+
+    def save_many(self, jobs: list[Job]):
+        """한 번에 여러 개 (예전 그림 불러오기처럼 많을 때 빠르게)"""
+        self.conn.executemany(self._INSERT, [self._values(j) for j in jobs])
         self.conn.commit()
 
     @staticmethod

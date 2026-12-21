@@ -1,0 +1,56 @@
+{
+  "name": "기본 그림 생성",
+  "workflow": "basic.json",
+  "kind": "txt2img",
+  "order": 10,
+  "upscale": 1,
+  "inputs": {
+    "prompt": {
+      "node": "2",
+      "field": "text"
+    },
+    "negative": {
+      "node": "3",
+      "field": "text"
+    },
+    "seed": {
+      "node": "5",
+      "field": "seed"
+    },
+    "width": {
+      "node": "4",
+      "field": "width"
+    },
+    "height": {
+      "node": "4",
+      "field": "height"
+    },
+    "batch": {
+      "node": "4",
+      "field": "batch_size"
+    },
+    "prefix": {
+      "node": "7",
+      "field": "filename_prefix"
+    }
+  },
+  "defaults": {
+    "negative": "lowres, bad anatomy, bad hands, worst quality, low quality, watermark, text",
+    "prefix": "remote/basic/%date:yyyy-MM-dd%/img"
+  },
+  "default_preset": "anime",
+  "presets": {
+    "anime": {
+      "label": "애니풍",
+      "fixed": "masterpiece, best quality, anime coloring"
+    },
+    "flat": {
+      "label": "플랫",
+      "fixed": "masterpiece, best quality, flat color, colorful"
+    },
+    "bg": {
+      "label": "배경",
+      "fixed": "masterpiece, best quality, scenery, no humans, detailed background"
+    }
+  }
+}

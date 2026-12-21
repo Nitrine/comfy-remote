@@ -15,9 +15,15 @@ FastAPI 프로세스 하나가 웹 화면, API, 진행률 중계를 맡아요.
 1. Python 3.11 이상을 설치해요. 설치할 때 "Add to PATH"를 체크하세요.
    ComfyUI의 파이썬 환경과는 **따로** 씁니다.
 2. 이 폴더를 SSD의 원하는 곳에 둡니다. 예: `F:\comfy-remote`
-3. `config.example.toml`을 `config.toml`로 복사해서 수정해요.
-4. `run.bat`을 실행해요. 처음 실행할 때 가상환경(.venv)을 만들고 패키지를 설치해요.
-5. 브라우저에서 `http://127.0.0.1:8190`을 열어요.
+3. `run.bat`을 실행해요. 처음 실행할 때 가상환경(.venv)을 만들고 패키지를 설치해요.
+4. `config.toml`이 없으면 브라우저에 **처음 설정** 화면(`http://127.0.0.1:8190/setup.html`)이 열려요.
+   6단계를 따라가면 `config.toml`이 만들어지고 바로 다시 켜져요.
+   - 연결: 이 PC의 ComfyUI(:8188, :8000)를 찾아요. 켤 때 ComfyUI도 같이 켜도록 실행 파일을 고를 수 있어요.
+   - 갤러리: ComfyUI output 폴더(자동), 썸네일 위치, 예전 그림 불러오기
+   - 워크플로: 기본 그림 생성(체크포인트 선택), 그림 편집(필요 모델 확인), 내 워크플로 올리기
+   - 접속: 같은 와이파이 폰 접속(비밀번호 + QR), 새 버전 확인
+5. 나중에 바꾸려면 생성 화면 위쪽의 **설정** 버튼을 눌러요. 이 PC에서 열 때만 보여요.
+   손으로 고치고 싶다면 `config.example.toml`을 참고해서 `config.toml`을 직접 써도 돼요.
 
 리눅스에서는:
 
@@ -75,7 +81,9 @@ tailscale serve --bg --https=8445 http://127.0.0.1:8190
 ```
 
 폰에서 `https://<PC이름>.<tailnet>.ts.net:8445`를 열고, 사파리 공유 버튼에서 **홈 화면에 추가**를 누르면 앱처럼 쓸 수 있어요.
-공유기 내부망에서도 직접 쓰려면 `config.toml`의 `host`를 `"0.0.0.0"`으로 바꾸고 방화벽을 열어요.
+공유기 내부망에서도 직접 쓰려면 설정 화면의 **접속** 단계에서 "같은 와이파이의 폰에서도 접속"을 켜요.
+`host`가 `"0.0.0.0"`이 되고, 이 PC 밖에서 열 때는 비밀번호를 한 번 물어요(이 PC에서 여는 건 안 물어요).
+Windows가 방화벽을 물어보면 허용하거나, 직접 열어요.
 
 ```powershell
 New-NetFirewallRule -DisplayName "Comfy Remote 8190" -Direction Inbound -Protocol TCP -LocalPort 8190 -Action Allow -Profile Private -RemoteAddress LocalSubnet
@@ -203,8 +211,10 @@ run(cfg, create_app(cfg, extensions=[Hello()]))
 ## 폴더 구조
 
 ```
-comfy_remote/          백엔드 (app.py, jobs.py, comfy.py, workflows.py, characters.py, db.py, inspect.py, sync.py, ext.py)
-comfy_remote/static/   프론트 (index.html, app.js, style.css)
+comfy_remote/          백엔드 (app.py, jobs.py, comfy.py, workflows.py, characters.py, db.py, inspect.py, sync.py, ext.py,
+                       setup.py 처음 설정, auth.py 비밀번호, update.py 새 버전 확인)
+comfy_remote/static/   프론트 (index.html, app.js, style.css, setup.*, login.html)
+comfy_remote/templates/ 설정 화면이 복사해 주는 워크플로 견본 (basic)
 workflows/             *.json + *.map.json (내 워크플로를 여기에)
 cache/                 썸네일·미리보기·편집 원본 미리보기 WebP (자동 생성, SSD 권장)
 data/                  remote.db(작업 기록), presets.json, characters.json
