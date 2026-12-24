@@ -21,7 +21,7 @@ FastAPI 프로세스 하나가 웹 화면, API, 진행률 중계를 맡아요.
 
 **친구에게 줄 때·그냥 쓰고 싶을 때:** [Releases](https://github.com/Nitrine/comfy-remote/releases)에서 `ComfyRemote-…-win64.zip`을 받아 풀고
 `Comfy Remote 시작.bat`을 실행하면 돼요. 파이썬이 들어 있고, 처음 설정 화면이 열려요.
-zip은 `python scripts/build_portable.py`로 만들고, `v*` 태그를 올리면 GitHub Actions가 만들어 릴리스에 올려요.
+zip은 `python scripts/build_portable.py`로 만들고, 버전(`pyproject.toml`, `comfy_remote/__init__.py`, `docs/release-notes.md`)을 올린 PR을 main에 병합하면 GitHub Actions가 만들어 태그와 릴리스까지 내요.
 
 **소스에서 실행:**
 
