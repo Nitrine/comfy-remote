@@ -234,6 +234,14 @@
     </div>
     <div class="acard">
       <div class="ahead"><h2>설정</h2><a id="adm-setup" class="btn sm" href="setup.html" hidden>처음 설정 다시 하기</a></div>
+      <div id="adm-start" class="adm-start">
+        <span class="muted small" id="adm-start-label">켜질 때 기본 상태</span>
+        <div class="seg" role="group" aria-labelledby="adm-start-label">
+          <button type="button" data-start="ready">생성 준비</button>
+          <button type="button" data-start="game">게임 모드</button>
+        </div>
+        <p id="adm-start-hint" class="hint"></p>
+      </div>
       <div id="adm-cfg" class="adm-kv"></div>
     </div>
   </div>
