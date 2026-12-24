@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi import WebSocket
 from PIL import Image, ImageOps
 
-from .comfy import ComfyClient, ComfyError, ComfyProcess, woke_within
+from .comfy import ComfyClient, ComfyError, ComfyProcess, take_wake
 from .config import Config
 from .db import DB, Job
 from .startmode import GAME, StartMode
@@ -23,7 +23,8 @@ from .workflows import Registry
 
 log = logging.getLogger("jobs")
 
-PC_OFF_SECONDS = 60    # ComfyUI가 이만큼 응답이 없으면 PC가 꺼졌다고 봄 (ComfyUI만 잠깐 다시 켠 것과 구분)
+PC_OFF_SECONDS = 60    # ComfyUI가 이만큼 응답이 없으면 PC가 꺼졌다고 보고 기본값으로 걸린 게임 모드를 풂
+PC_REBOOT_SECONDS = 25 # 이만큼 끊겼다 돌아오면 PC가 새로 켜졌다고 봄 (빠른 재부팅도 잡고, ComfyUI만 다시 켠 건 대부분 거름)
 WAKE_SECONDS = 600     # 깨운 지 이 안에 ComfyUI가 켜지면 생성·LLM 때문에 깨운 것으로 봄
 
 
@@ -423,10 +424,11 @@ class JobManager:
                 await self.set_game_mode(False)
             return
         since, self._down_since = self._down_since, None
-        if since is None or now - since < PC_OFF_SECONDS:
+        woke = take_wake(WAKE_SECONDS)
+        if since is None or now - since < PC_REBOOT_SECONDS:
             return
         if self.start_mode.mode == GAME:
-            if woke_within(WAKE_SECONDS):
+            if woke:
                 log.info("요청으로 깨운 AI서버라 게임 모드를 걸지 않아요")
             elif not self.game_mode:
                 await self._enter_default_game("AI서버 켜짐")

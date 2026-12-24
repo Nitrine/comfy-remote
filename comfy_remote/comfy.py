@@ -122,9 +122,13 @@ class ComfyClient:
 _last_wake = float("-inf")  # 마지막으로 매직 패킷을 보낸 시각 (코어든 확장이든 아래 함수로 보내요)
 
 
-def woke_within(seconds: float) -> bool:
-    """이 서버가 최근에 PC를 깨웠는지. PC가 스스로(전원 버튼 등) 켜진 것과 구분할 때 써요"""
-    return time.monotonic() - _last_wake < seconds
+def take_wake(seconds: float) -> bool:
+    """이 서버가 최근에 PC를 깨웠는지. PC가 스스로(전원 버튼 등) 켜진 것과 구분할 때 써요
+    한 번 물으면 지워져요: 깨운 PC를 곧바로 재부팅하면 그 부팅은 요청으로 켠 게 아니니까"""
+    global _last_wake
+    woke = time.monotonic() - _last_wake < seconds
+    _last_wake = float("-inf")
+    return woke
 
 
 def send_magic_packet(mac_hex: str, broadcast: str = "255.255.255.255", port: int = 9):
