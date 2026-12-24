@@ -1366,7 +1366,7 @@ function renderAdminStart() {
   }
   const when = i.remote_pc ? '이 서버나 AI서버 PC가 켜질 때' : 'Comfy Remote가 켜질 때';
   $('#adm-start-hint').textContent = (game
-    ? `${when} 게임 모드로 시작해요. 그림을 그리려면 게임 모드를 해제하세요.` + (i.remote_pc ? ' PC가 꺼져 있을 때 생성을 누르면 PC를 깨워서 바로 그려요.' : '')
+    ? `${when} 게임 모드로 시작해요. 그림을 그리려면 게임 모드를 해제하세요.` + (i.remote_pc ? ' 깨우기 버튼으로 켤 때도 같아요. PC가 꺼져 있을 때 생성을 누르면 PC를 깨워서 바로 그려요.' : '')
     : `${when} 바로 생성할 수 있는 상태로 시작해요.`) + ' 업데이트로 다시 켜질 때는 하던 상태를 이어 가요.';
 }
 

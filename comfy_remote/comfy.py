@@ -119,11 +119,17 @@ class ComfyClient:
             await asyncio.sleep(1.5)
 
 
-_last_wake = float("-inf")  # 마지막으로 매직 패킷을 보낸 시각 (코어든 확장이든 아래 함수로 보내요)
+_last_wake = float("-inf")  # 마지막으로 쓰려고(생성, LLM 등) PC를 깨운 시각
+
+
+def mark_wake():
+    """바로 쓸 일이 있어서 PC를 깨운다고 표시 (이렇게 켜진 PC에는 기본 게임 모드를 걸지 않아요)"""
+    global _last_wake
+    _last_wake = time.monotonic()
 
 
 def take_wake(seconds: float) -> bool:
-    """이 서버가 최근에 PC를 깨웠는지. PC가 스스로(전원 버튼 등) 켜진 것과 구분할 때 써요
+    """최근에 쓰려고 깨운 것인지. 전원 버튼이나 깨우기 버튼으로 그냥 켠 것과 구분할 때 써요
     한 번 물으면 지워져요: 깨운 PC를 곧바로 재부팅하면 그 부팅은 요청으로 켠 게 아니니까"""
     global _last_wake
     woke = time.monotonic() - _last_wake < seconds
@@ -131,10 +137,11 @@ def take_wake(seconds: float) -> bool:
     return woke
 
 
-def send_magic_packet(mac_hex: str, broadcast: str = "255.255.255.255", port: int = 9):
-    """Wake-on-LAN 매직 패킷: FF×6 + MAC×16"""
-    global _last_wake
-    _last_wake = time.monotonic()
+def send_magic_packet(mac_hex: str, broadcast: str = "255.255.255.255", port: int = 9, mark: bool = True):
+    """Wake-on-LAN 매직 패킷: FF×6 + MAC×16
+    mark: 쓰려고 깨우는 것으로 표시 (확장이 직접 부를 때의 기본값. 예: LLM을 켜려고 깨우기)"""
+    if mark:
+        mark_wake()
     payload = b"\xff" * 6 + bytes.fromhex(mac_hex) * 16
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -180,7 +187,7 @@ class ComfyProcess:
             while time.monotonic() < deadline:
                 if time.monotonic() >= next_send:
                     try:
-                        send_magic_packet(self.wol_mac, self.wol_broadcast)
+                        send_magic_packet(self.wol_mac, self.wol_broadcast, mark=False)  # 표시는 생성 쪽에서
                     except OSError as e:
                         log.warning("매직 패킷 전송 실패: %s", e)
                     next_send = time.monotonic() + 10
