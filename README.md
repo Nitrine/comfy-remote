@@ -132,6 +132,13 @@ a1111 tagcomplete 확장의 `danbooru.csv`를 받아서 `comfy_remote/static/tag
 `launch_cmd`를 비워두면(Desktop 앱을 계속 쓰는 경우) 모델만 내리고 프로세스는 그대로 둬요.
 또 `idle_unload_minutes` 동안 생성이 없으면 자동으로 모델을 내려요.
 
+**켜질 때 기본 상태:** 관리 탭 → 설정에서 `생성 준비`(기본)와 `게임 모드` 중에 골라요. `data/start-mode.json`에 저장돼요.
+
+- Comfy Remote가 켜질 때 적용돼요. 앱 안 업데이트나 설정 저장으로 스스로 다시 켜질 때는 하던 상태를 이어 가요.
+- `wol_mac`으로 다른 PC를 깨워 쓰는 경우에는 그 PC가 켜질 때(ComfyUI가 1분 넘게 응답이 없다가 돌아올 때, 절전에서 깨어날 때 포함)도 적용돼요.
+- `게임 모드`가 기본이어도 PC가 꺼져 있으면 게임 모드를 풀어 두니, 생성을 누르면 PC를 깨워서 그려요. 이렇게 깨운 PC에는 게임 모드를 걸지 않아요.
+- 생성 중이거나 확장 기능이 생성을 막고 있으면(예: LLM 사용 중) 끊지 않고 넘어가요.
+
 ## 7. 시작프로그램 등록
 
 처음 한 번 `run.bat`으로 설치가 끝난 뒤, `run-hidden.vbs`의 바로가기를
@@ -228,7 +235,7 @@ run(cfg, create_app(cfg, extensions=[Hello()]))
 
 ```
 comfy_remote/          백엔드 (app.py, jobs.py, comfy.py, workflows.py, characters.py, db.py, inspect.py, sync.py, ext.py,
-                       setup.py 처음 설정, auth.py 비밀번호, update.py 새 버전 확인)
+                       setup.py 처음 설정, auth.py 비밀번호, update.py 새 버전 확인, startmode.py 켜질 때 기본 상태)
 comfy_remote/static/   프론트 (index.html, app.js, style.css, setup.*, login.html)
 comfy_remote/templates/ 설정 화면이 복사해 주는 워크플로 견본 (basic)
 workflows/             *.json + *.map.json (내 워크플로를 여기에)

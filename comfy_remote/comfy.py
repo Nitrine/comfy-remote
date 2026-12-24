@@ -119,8 +119,18 @@ class ComfyClient:
             await asyncio.sleep(1.5)
 
 
+_last_wake = float("-inf")  # 마지막으로 매직 패킷을 보낸 시각 (코어든 확장이든 아래 함수로 보내요)
+
+
+def woke_within(seconds: float) -> bool:
+    """이 서버가 최근에 PC를 깨웠는지. PC가 스스로(전원 버튼 등) 켜진 것과 구분할 때 써요"""
+    return time.monotonic() - _last_wake < seconds
+
+
 def send_magic_packet(mac_hex: str, broadcast: str = "255.255.255.255", port: int = 9):
     """Wake-on-LAN 매직 패킷: FF×6 + MAC×16"""
+    global _last_wake
+    _last_wake = time.monotonic()
     payload = b"\xff" * 6 + bytes.fromhex(mac_hex) * 16
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)

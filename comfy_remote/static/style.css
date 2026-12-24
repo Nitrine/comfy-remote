@@ -277,3 +277,5 @@ body[data-admin=on] .tabbar button[data-go=admin]{color:var(--accent)}
 .adm-pw input{flex:1;min-width:0}
 .adm-btns{gap:8px}
 .adm-switch{margin-top:4px;color:var(--text)}
+.adm-start{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.adm-start .seg button{flex:1}

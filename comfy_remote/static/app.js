@@ -1260,6 +1260,7 @@ async function loadAdmin() {
   renderAdminWorkflows();
   try { ADM.info = await api('/api/admin'); } catch (e) { toast(e.message); return; }
   renderAdminUpdate();
+  renderAdminStart();
   renderAdminConfig();
   renderConnect();
 }
@@ -1355,6 +1356,29 @@ async function installUpdate(version) {
   say('다시 켜지지 않았어요. 까만 창을 확인해 주세요.');
 }
 
+function renderAdminStart() {
+  const i = ADM.info;
+  const game = i.start_mode === 'game';
+  for (const b of document.querySelectorAll('#adm-start [data-start]')) {
+    const on = b.dataset.start === i.start_mode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  const when = i.remote_pc ? '이 서버나 AI서버 PC가 켜질 때' : 'Comfy Remote가 켜질 때';
+  $('#adm-start-hint').textContent = (game
+    ? `${when} 게임 모드로 시작해요. 그림을 그리려면 게임 모드를 해제하세요.` + (i.remote_pc ? ' PC가 꺼져 있을 때 생성을 누르면 PC를 깨워서 바로 그려요.' : '')
+    : `${when} 바로 생성할 수 있는 상태로 시작해요.`) + ' 업데이트로 다시 켜질 때는 하던 상태를 이어 가요.';
+}
+
+async function setStartMode(mode) {
+  if (!ADM.info || mode === ADM.info.start_mode) return;
+  try {
+    ADM.info.start_mode = (await api('/api/start-mode', { method: 'PUT', json: { mode } })).start_mode;
+    toast(`다음에 켜질 때부터 ${mode === 'game' ? '게임 모드' : '생성 준비 상태'}로 시작해요`);
+    renderAdminStart();
+  } catch (e) { toast(e.message); }
+}
+
 function renderAdminConfig() {
   const i = ADM.info;
   $('#adm-setup').hidden = !(i.setup && i.local);
@@ -1414,6 +1438,7 @@ async function renderConnect() {
 function bindAdmin() {
   $('#admin-btn').onclick = () => (document.body.dataset.admin === 'on' ? closeAdmin() : openAdmin());
   $('#update-link').onclick = openAdmin;
+  for (const b of document.querySelectorAll('#adm-start [data-start]')) b.onclick = () => setStartMode(b.dataset.start);
   $('#adm-wf-add').onclick = pickWorkflowFile;
   $('#adm-upd-check').onclick = async (e) => {
     const b = e.currentTarget;

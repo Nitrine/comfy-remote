@@ -15,12 +15,16 @@ from pathlib import Path
 from fastapi import WebSocket
 from PIL import Image, ImageOps
 
-from .comfy import ComfyClient, ComfyError, ComfyProcess
+from .comfy import ComfyClient, ComfyError, ComfyProcess, woke_within
 from .config import Config
 from .db import DB, Job
+from .startmode import GAME, StartMode
 from .workflows import Registry
 
 log = logging.getLogger("jobs")
+
+PC_OFF_SECONDS = 60    # ComfyUI가 이만큼 응답이 없으면 PC가 꺼졌다고 봄 (ComfyUI만 잠깐 다시 켠 것과 구분)
+WAKE_SECONDS = 600     # 깨운 지 이 안에 ComfyUI가 켜지면 생성·LLM 때문에 깨운 것으로 봄
 
 
 class GameModeError(Exception):
@@ -36,6 +40,8 @@ class JobManager:
         self.waiters: dict[str, list[asyncio.Future]] = {}
         self._orphans: dict[str, list[dict]] = {}  # 등록 전에 도착한 이벤트
         self.game_mode = False
+        self.start_mode = StartMode(cfg.data_dir / "start-mode.json")
+        self._down_since: float | None = None  # ComfyUI 응답이 끊긴 시각 (응답 중이면 None)
         self.comfy_up = False
         self.models_loaded = False
         self.last_activity = time.time()
@@ -69,6 +75,7 @@ class JobManager:
             if j.active and j.prompt_id:
                 self.by_pid[j.prompt_id] = j.id
         self.comfy_up = await self.comfy.ping()
+        await self._apply_on_start()
         self._tasks = [
             asyncio.create_task(self.comfy.listen(self._on_event)),
             asyncio.create_task(self._poller()),
@@ -308,6 +315,10 @@ class JobManager:
         while True:
             await asyncio.sleep(5)
             up = await self.comfy.ping()
+            try:
+                await self._watch_pc(up)
+            except Exception:
+                log.exception("PC가 켜질 때 기본 상태 적용 실패")
             if up != self.comfy_up:
                 self.comfy_up = up
                 await self.broadcast_state()
@@ -380,6 +391,62 @@ class JobManager:
             except Exception:
                 log.exception("게임 모드 확장 처리 실패")
         await self.broadcast_state()
+
+    @property
+    def remote_pc(self) -> bool:
+        """ComfyUI가 WOL로 깨우는 다른 PC에 있는지 (그 PC가 켜지는 때를 따로 봐야 함)"""
+        return bool(self.proc.wol_mac) and not self.proc.cmd
+
+    async def _apply_on_start(self):
+        """이 프로그램이 켜질 때: 스스로 다시 켜진 거면 하던 상태 그대로, 아니면 정해 둔 기본 상태로"""
+        resume = self.start_mode.take_resume()
+        if not self.comfy_up:  # 다시 켜진 직후의 짧은 끊김을 PC가 켜진 것으로 착각하지 않게
+            self._down_since = float("-inf") if resume is None else time.monotonic()
+        if resume is not None:
+            self.game_mode = resume
+            log.info("다시 켜기 전 상태를 이어 가요: %s", "게임 모드" if resume else "생성 준비")
+        elif self.start_mode.mode == GAME:
+            if self.remote_pc and not self.comfy_up:
+                return  # 꺼져 있는 PC엔 걸 필요가 없고, 생성을 누르면 깨울 수 있어야 해요. 켜지면 _watch_pc 가 적용
+            await self._enter_default_game("프로그램 시작")
+
+    async def _watch_pc(self, up: bool):
+        """다른 PC에서 ComfyUI를 돌릴 때: 그 PC가 켜지면 기본 상태를 적용"""
+        if not self.remote_pc:
+            return
+        now = time.monotonic()
+        if not up:
+            if self._down_since is None:
+                self._down_since = now
+            if self.game_mode and self.start_mode.mode == GAME and now - self._down_since >= PC_OFF_SECONDS:
+                log.info("AI서버가 꺼져서 게임 모드를 풀어요 (다시 켜지면 기본 상태인 게임 모드로)")
+                await self.set_game_mode(False)
+            return
+        since, self._down_since = self._down_since, None
+        if since is None or now - since < PC_OFF_SECONDS:
+            return
+        if self.start_mode.mode == GAME:
+            if woke_within(WAKE_SECONDS):
+                log.info("요청으로 깨운 AI서버라 게임 모드를 걸지 않아요")
+            elif not self.game_mode:
+                await self._enter_default_game("AI서버 켜짐")
+        elif self.game_mode:
+            log.info("AI서버가 다시 켜져서 기본 상태인 생성 준비로 바꿔요")
+            await self.set_game_mode(False)
+
+    async def _enter_default_game(self, why: str):
+        """사람이 누른 게 아니므로, 이미 하고 있는 일(생성, LLM 등)이 있으면 끊지 않음"""
+        busy = bool(self.active_jobs())
+        if not busy:
+            try:
+                await self._run_guards()
+            except ComfyError:
+                busy = True
+        if busy:
+            log.info("%s: 이미 쓰는 중이라 게임 모드를 걸지 않아요", why)
+            return
+        log.info("%s: 기본 상태인 게임 모드로 켜요", why)
+        await self.set_game_mode(True)
 
     async def _start_quietly(self):
         try:

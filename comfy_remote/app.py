@@ -8,6 +8,7 @@ import asyncio
 import time
 import logging
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import APIRouter, FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, RedirectResponse, Response
@@ -116,6 +117,10 @@ class CharacterReq(BaseModel):
 
 class GameModeReq(BaseModel):
     on: bool
+
+
+class StartModeReq(BaseModel):
+    mode: Literal["ready", "game"]
 
 
 class NoCacheStatic(StaticFiles):
@@ -251,6 +256,8 @@ def core_router(core: Core) -> APIRouter:
             "update_label": getattr(core.update_provider, "label", ""),
             "launch_cmd": bool(cfg.launch_cmd),
             "hide_console": cfg.hide_console,
+            "start_mode": jobs.start_mode.mode,
+            "remote_pc": jobs.remote_pc,
         }
 
     def can_update(request: Request) -> bool:
@@ -493,6 +500,15 @@ def core_router(core: Core) -> APIRouter:
         await jobs.set_game_mode(req.on)
         return jobs.state()
 
+    @r.put("/api/start-mode")
+    async def set_start_mode(req: StartModeReq):
+        """켜질 때 기본 상태. 지금 상태는 그대로 두고 다음에 켜질 때부터 적용"""
+        try:
+            jobs.start_mode.set(req.mode)
+        except OSError as e:
+            raise HTTPException(500, f"설정을 저장하지 못했어요: {e}")
+        return {"start_mode": jobs.start_mode.mode}
+
     @r.websocket("/ws")
     async def ws_endpoint(ws: WebSocket):
         await ws.accept()
@@ -519,7 +535,7 @@ def create_app(cfg: Config, extensions: list[Extension] | tuple = (), ui_path: s
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         await core.jobs.start()
-        if cfg.launch_on_start and core.proc.cmd:
+        if cfg.launch_on_start and core.proc.cmd and not core.jobs.game_mode:
             async def launch():
                 if not await core.comfy.ping():
                     try:
@@ -539,6 +555,8 @@ def create_app(cfg: Config, extensions: list[Extension] | tuple = (), ui_path: s
             except Exception:
                 log.exception("확장 '%s' 시작 실패", e.name)
         yield
+        if app.state.restart or getattr(app.state, "exit_code", 0):  # 설정 저장·업데이트로 스스로 다시 켜는 중
+            core.jobs.start_mode.keep_for_restart(core.jobs.game_mode)
         for e in reversed(core.extensions):
             try:
                 await e.shutdown(core)
