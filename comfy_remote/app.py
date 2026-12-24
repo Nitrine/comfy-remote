@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from . import __version__
 from .auth import AuthMiddleware, is_local
 from .characters import CharacterError, CharacterStore
-from .comfy import ComfyClient, ComfyError, ComfyProcess
+from .comfy import ComfyClient, ComfyError, ComfyProcess, mark_wake
 from .config import STATIC_DIR, Config
 from .db import DB
 from .ext import Extension
@@ -435,6 +435,7 @@ def core_router(core: Core) -> APIRouter:
         if jobs.game_mode:
             raise HTTPException(409, "게임 모드라서 생성이 꺼져 있어요")
         if not await comfy.ping():
+            mark_wake()
             try:
                 await proc.start()
             except ComfyError as e:
