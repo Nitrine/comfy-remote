@@ -268,6 +268,18 @@
   </div>
 </dialog>
 
+<dialog id="char-sheet" class="char-sheet" aria-labelledby="cs-title">
+  <div class="cs-body">
+    <div class="cs-head">
+      <h2 id="cs-title" tabindex="-1" autofocus>캐릭터 <span id="cs-count" class="muted"></span></h2>
+      <button type="button" id="cs-close" class="link-btn">닫기</button>
+    </div>
+    <input id="cs-q" class="text-input" type="search" placeholder="이름이나 태그로 찾기" aria-label="이름이나 태그로 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="cs-list" class="cs-list"></div>
+    <button type="button" id="cs-add" class="btn cs-add">+ 새 캐릭터</button>
+  </div>
+</dialog>
+
 <nav class="tabbar" aria-label="화면 전환">
   <button type="button" data-go="make">생성</button>
   <button type="button" data-go="edit">편집</button>

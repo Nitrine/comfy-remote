@@ -73,7 +73,14 @@ class CharacterStore:
             key = "c" + uuid.uuid4().hex[:6]
         elif key not in self.items:
             raise KeyError("캐릭터 없음")
-        self.items[key] = {"key": key, "name": name, "tags": tags}
+        self.items[key] = {**self.items.get(key, {}), "key": key, "name": name, "tags": tags}
+        self._save()
+        return self.items[key]
+
+    def set_favorite(self, key: str, on: bool) -> dict:
+        if key not in self.items:
+            raise KeyError("캐릭터 없음")
+        self.items[key]["fav"] = on
         self._save()
         return self.items[key]
 

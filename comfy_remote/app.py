@@ -200,7 +200,8 @@ def core_router(core: Core) -> APIRouter:
 
     @r.get("/api/characters")
     async def list_characters():
-        return characters.list()
+        used = core.db.character_last_used(jobs.hidden_sources)
+        return [{**c, "used": used.get(c["key"], 0)} for c in characters.list()]
 
     @r.post("/api/characters")
     async def add_character(req: CharacterReq):
@@ -209,6 +210,14 @@ def core_router(core: Core) -> APIRouter:
     @r.put("/api/characters/{key}")
     async def edit_character(key: str, req: CharacterReq):
         return char_call(characters.save, key, req.name, req.tags)
+
+    @r.post("/api/characters/{key}/favorite")
+    async def favorite_character(key: str):
+        return char_call(characters.set_favorite, key, True)
+
+    @r.delete("/api/characters/{key}/favorite")
+    async def unfavorite_character(key: str):
+        return char_call(characters.set_favorite, key, False)
 
     @r.delete("/api/characters/{key}")
     async def delete_character(key: str):

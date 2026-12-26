@@ -153,6 +153,8 @@ body[data-tab=make] .tabbar [data-go=make],body[data-tab=edit] .tabbar [data-go=
 #chars button{height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--sub);font-size:13px}
 #chars button.on{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:500}
 #chars button.add{color:var(--accent);border-style:dashed}
+#chars button.name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chars button.all{color:var(--accent)}
 #char-box{margin-top:8px}
 .lrow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}
 .lrow>.label{font-size:13px;color:var(--text);font-weight:500}
@@ -279,3 +281,30 @@ body[data-admin=on] .tabbar button[data-go=admin]{color:var(--accent)}
 .adm-switch{margin-top:4px;color:var(--text)}
 .adm-start{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .adm-start .seg button{flex:1}
+
+/* 캐릭터 전체 보기: 폰은 아래에서 올라오는 시트, 넓은 화면은 가운데 창 */
+.char-sheet{border:1px solid var(--line2);background:var(--surface);color:var(--text);padding:0;margin:auto auto 0;width:100%;max-width:none;height:85dvh;max-height:none;border-width:1px 0 0;border-radius:18px 18px 0 0;overflow:hidden}
+.char-sheet[open]{animation:cs-up .2s ease-out}
+.char-sheet::backdrop{background:rgba(0,0,0,.55)}
+@keyframes cs-up{from{transform:translateY(100%)}}
+@media (min-width:700px){
+  .char-sheet{margin:auto;width:480px;height:min(720px,85dvh);border-width:1px;border-radius:18px}
+  @keyframes cs-up{from{transform:translateY(16px);opacity:0}}
+}
+@media (prefers-reduced-motion:reduce){.char-sheet[open]{animation:none}}
+.cs-body{display:flex;flex-direction:column;gap:12px;height:100%;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.cs-head{display:flex;align-items:center;justify-content:space-between}
+.cs-head h2{margin:0;font-size:16px;outline:none}
+.cs-head h2 span{font-weight:400;font-size:13px}
+.cs-body .text-input{flex:none;font-size:16px}
+.cs-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px}
+.cs-list h3{position:sticky;top:0;z-index:1;margin:0;padding:10px 0 6px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:500}
+.cs-list h3.fav{color:var(--warn)}
+.cs-row{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line)}
+.cs-star{flex:none;width:40px;height:48px;border:0;background:transparent;color:var(--faint);font-size:17px;padding:0}
+.cs-star.on{color:var(--warn)}
+.cs-pick{flex:1;min-width:0;min-height:48px;padding:6px 4px;border:0;background:transparent;text-align:left;font-size:15px;overflow-wrap:anywhere}
+.cs-row.on .cs-pick{color:var(--accent);font-weight:600}
+.cs-row.on .cs-pick::after{content:" ✓"}
+.cs-empty{text-align:center;margin-top:32px;font-size:13px}
+.cs-add{flex:none;height:46px;color:var(--accent);border-style:dashed}

@@ -272,6 +272,7 @@ function refreshTabDots() {
 
 // ---------- 캐릭터 저장 칸 ----------
 let ceKey;  // undefined = 닫힘, null = 새로 만들기
+let ceFromSheet = false;  // 전체 보기의 편집·새 캐릭터로 열었는지
 const MANUAL = '@manual';  // 저장 안 하고 직접 입력
 const curChar = () => S.chars.find((c) => c.key === S.character) || null;
 const isManual = () => S.character === MANUAL;
@@ -285,6 +286,18 @@ function setCharacter(key) {
   renderChars();
 }
 
+// 캐릭터가 많으면 최근에 쓴 것만 두 줄 안에 보여 주고, 나머지는 "전체 보기" 시트에서 골라요
+const CHAR_FEW = 8;
+const CHAR_ROWS = 2;
+const manyChars = () => S.chars.length > CHAR_FEW;
+
+function recentChars(cur) {
+  const list = S.chars.map((c, i) => [c, i])
+    .sort(([a, i], [b, j]) => (b.used || 0) - (a.used || 0) || j - i)
+    .slice(0, CHAR_FEW).map(([c]) => c);
+  return cur && !list.includes(cur) ? [cur, ...list] : list;
+}
+
 function renderChars() {
   const box = $('#chars');
   box.replaceChildren();
@@ -293,17 +306,33 @@ function renderChars() {
   const none = el('button', { type: 'button', textContent: '없음', className: cur || isManual() ? '' : 'on' });
   none.onclick = () => { closeCharEditor(); setCharacter(null); };
   box.append(none);
-  for (const c of S.chars) {
-    const b = el('button', { type: 'button', textContent: c.name, className: cur && cur.key === c.key ? 'on' : '' });
+  const many = manyChars();
+  const chips = [];
+  for (const c of many ? recentChars(cur) : S.chars) {
+    const b = el('button', { type: 'button', textContent: c.name, className: 'name' + (cur && cur.key === c.key ? ' on' : '') });
     b.onclick = () => { closeCharEditor(); setCharacter(c.key); };
     box.append(b);
+    chips.push(b);
   }
   const man = el('button', { type: 'button', textContent: '직접 입력', className: isManual() ? 'on' : '' });
   man.onclick = () => { closeCharEditor(); setCharacter(MANUAL); $('#char-manual-text').focus(); };
   box.append(man);
-  const add = el('button', { type: 'button', textContent: '+ 캐릭터', className: 'add' });
-  add.onclick = () => openCharEditor(null);
-  box.append(add);
+  if (many) {
+    const all = el('button', { type: 'button', textContent: `전체 보기 (${S.chars.length})`, className: 'all' });
+    all.setAttribute('aria-haspopup', 'dialog');
+    all.onclick = () => openCharSheet();
+    box.append(all);
+    const rows = () => new Set([...box.children].map((b) => b.offsetTop)).size;
+    while (rows() > CHAR_ROWS) {
+      const i = chips.findLastIndex((b) => !b.classList.contains('on'));
+      if (i < 0) break;
+      chips.splice(i, 1)[0].remove();
+    }
+  } else {
+    const add = el('button', { type: 'button', textContent: '+ 캐릭터', className: 'add' });
+    add.onclick = () => openCharEditor(null);
+    box.append(add);
+  }
   if (ceKey === undefined) {
     $('#char-box').hidden = !cur;
     $('#char-manual').hidden = !isManual();
@@ -311,9 +340,85 @@ function renderChars() {
   $('#char-text').textContent = cur ? cur.tags : '';
 }
 
-function openCharEditor(key, tags = '') {
+// 'kayoko (blue archive)' → 'blue archive'. 'kayoko (dress) (blue archive)' 처럼 여러 개면 마지막 괄호가 작품
+function seriesOf(c) {
+  for (const raw of c.tags.split(',')) {
+    const t = raw.replace(/\\([()])/g, '$1').replace(/_/g, ' ').trim().replace(/^\((.*):[\d.]+\)$/, '$1');
+    const m = t.match(/^[^()].*\(([^()]+)\)$/);
+    if (m) return m[1].trim().toLowerCase();
+  }
+  return '';
+}
+
+function openCharSheet(keep = false) {
+  const d = $('#char-sheet');
+  if (!keep) $('#cs-q').value = '';
+  const top = keep ? sheetTop : 0;
+  if (!d.open) d.showModal();
+  renderCharSheet();
+  $('#cs-list').scrollTop = top;
+}
+
+let sheetTop = 0;  // 편집하고 돌아올 때 보던 자리
+function closeCharSheet() {
+  sheetTop = $('#cs-list').scrollTop;
+  $('#char-sheet').close();
+}
+
+function renderCharSheet() {
+  const norm = (t) => t.toLowerCase().replace(/_/g, ' ');
+  const words = norm($('#cs-q').value).split(/[\s,]+/).filter(Boolean);
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+  const hits = S.chars.filter((c) => { const t = norm(c.name + ' ' + c.tags); return words.every((w) => t.includes(w)); }).sort(byName);
+  const groups = new Map();
+  for (const c of hits) {
+    const k = seriesOf(c);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(c);
+  }
+  const sorted = [...groups].sort(([a, x], [b, y]) => !a - !b || y.length - x.length || a.localeCompare(b, 'ko'));
+  const favs = words.length ? [] : hits.filter((c) => c.fav);
+  const sections = [...(favs.length ? [['★ 즐겨찾기', favs, 'fav']] : []), ...sorted.map(([k, list]) => [k || '기타', list, ''])];
+  $('#cs-count').textContent = words.length ? `${hits.length} / ${S.chars.length}` : S.chars.length;
+  $('#cs-list').replaceChildren(...sections.map(([title, list, cls]) => el('section', {}, [
+    el('h3', { className: cls, textContent: `${title} (${list.length})` }), ...list.map(charRow),
+  ])));
+  if (!hits.length) $('#cs-list').append(el('p', { className: 'hint cs-empty', textContent: '맞는 캐릭터가 없어요' }));
+}
+
+function charRow(c) {
+  const on = S.character === c.key;
+  const star = el('button', { type: 'button', className: 'cs-star' + (c.fav ? ' on' : ''), textContent: c.fav ? '★' : '☆' });
+  star.dataset.key = c.key;
+  star.setAttribute('aria-label', `${c.name} 즐겨찾기`);
+  star.setAttribute('aria-pressed', String(!!c.fav));
+  star.onclick = () => toggleCharFav(c);
+  const pick = el('button', { type: 'button', className: 'cs-pick', textContent: c.name });
+  if (on) pick.setAttribute('aria-current', 'true');
+  pick.onclick = () => { closeCharSheet(); closeCharEditor(); setCharacter(c.key); };
+  const edit = el('button', { type: 'button', className: 'link-btn', textContent: '편집' });
+  edit.setAttribute('aria-label', `${c.name} 편집`);
+  edit.onclick = () => { closeCharSheet(); openCharEditor(c.key, '', true); };
+  return el('div', { className: 'cs-row' + (on ? ' on' : '') }, [star, pick, edit]);
+}
+
+async function toggleCharFav(c) {
+  try {
+    const r = await api(`/api/characters/${encodeURIComponent(c.key)}/favorite`, { method: c.fav ? 'DELETE' : 'POST' });
+    c.fav = r.fav;
+  } catch (e) { return toast(e.message); }
+  // 맨 위 즐겨찾기 묶음이 늘거나 줄어도 누른 줄이 제자리에 있게
+  const list = $('#cs-list');
+  const [top, before] = [list.scrollTop, list.scrollHeight];
+  renderCharSheet();
+  list.scrollTop = top + list.scrollHeight - before;
+  [...list.querySelectorAll('.cs-star')].findLast((b) => b.dataset.key === c.key)?.focus({ preventScroll: true });
+}
+
+function openCharEditor(key, tags = '', fromSheet = false) {
   const c = key ? S.chars.find((x) => x.key === key) : null;
   ceKey = c ? c.key : null;
+  ceFromSheet = fromSheet;
   $('#ce-title').textContent = c ? `'${c.name}' 편집` : '새 캐릭터';
   $('#ce-name').value = c ? c.name : '';
   $('#ce-tags').value = c ? c.tags : tags;
@@ -321,7 +426,8 @@ function openCharEditor(key, tags = '') {
   $('#ce-delete').hidden = !c;
   $('#char-editor').hidden = false;
   $('#char-box').hidden = true;
-  (c ? $('#ce-tags') : $('#ce-name')).focus();
+  (c ? $('#ce-tags') : $('#ce-name')).focus({ preventScroll: true });
+  $('#char-editor').scrollIntoView({ block: 'center' });  // 폰에서 저장·삭제 버튼이 아래 탭에 가리지 않게
 }
 
 function closeCharEditor() {
@@ -329,6 +435,12 @@ function closeCharEditor() {
   $('#char-editor').hidden = true;
   $('#char-box').hidden = !curChar();
   $('#char-manual').hidden = !isManual();
+}
+
+// 저장·취소·삭제로 편집을 끝낼 때. 전체 보기에서 왔으면 보던 자리로 돌아가요
+function finishCharEditor() {
+  closeCharEditor();
+  if (ceFromSheet && manyChars()) openCharSheet(true);
 }
 
 async function loadChars() {
@@ -344,9 +456,10 @@ async function saveChar(e) {
   try {
     const c = await api('/api/characters' + (ceKey ? '/' + encodeURIComponent(ceKey) : ''), { method: ceKey ? 'PUT' : 'POST', json: body });
     const i = S.chars.findIndex((x) => x.key === c.key);
-    if (i >= 0) S.chars[i] = c; else S.chars.push(c);
-    closeCharEditor();
-    setCharacter(c.key);
+    if (i >= 0) Object.assign(S.chars[i], c); else S.chars.push(c);
+    if (i < 0) ceFromSheet = false;  // 새로 만든 건 바로 골라 주고 끝
+    finishCharEditor();
+    if (i < 0) setCharacter(c.key); else renderChars();
     toast('캐릭터를 저장했어요');
   } catch (err) { toast(err.message); }
 }
@@ -357,7 +470,7 @@ async function deleteChar() {
   try {
     await api('/api/characters/' + encodeURIComponent(c.key), { method: 'DELETE' });
     S.chars = S.chars.filter((x) => x.key !== c.key);
-    closeCharEditor();
+    finishCharEditor();
     if (S.character === c.key) setCharacter(null); else renderChars();
   } catch (err) { toast(err.message); }
 }
@@ -523,6 +636,8 @@ async function generate(override, btnSel = '#gen-btn') {
   btn.disabled = true;
   try {
     const out = await api('/api/generate', { json: body });
+    const used = S.chars.find((c) => c.key === body.character);
+    if (used) { used.used = Date.now() / 1000; renderChars(); }
     if (out.length) S.group = out[0].group;
     out.forEach(onJob);
     renderProgress();
@@ -1146,7 +1261,19 @@ function bind() {
     openCharEditor(null, S.charText.trim());
   };
   $('#char-editor').addEventListener('submit', saveChar);
-  $('#ce-cancel').onclick = closeCharEditor;
+  $('#ce-cancel').onclick = finishCharEditor;
+  $('#cs-q').addEventListener('input', () => { renderCharSheet(); $('#cs-list').scrollTop = 0; });
+  $('#cs-close').onclick = closeCharSheet;
+  $('#cs-add').onclick = () => { closeCharSheet(); openCharEditor(null, '', true); };
+  const sheet = $('#char-sheet');
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) closeCharSheet(); });
+  sheet.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.stopPropagation(); });  // 뒤에서 생성되지 않게
+  let charsWidth = 0;
+  new ResizeObserver(([e]) => {  // 폭이 바뀌면 두 줄에 맞게 다시
+    if (e.contentRect.width === charsWidth) return;
+    charsWidth = e.contentRect.width;
+    if (charsWidth && manyChars()) renderChars();
+  }).observe($('#chars'));
   $('#ce-delete').onclick = deleteChar;
   $('#preset-editor').addEventListener('submit', savePreset);
   $('#pe-cancel').onclick = closePresetEditor;
@@ -1175,7 +1302,7 @@ function bind() {
   ta.addEventListener('blur', () => setTimeout(() => { $('#suggest').hidden = true; }, 150));
   document.addEventListener('keydown', (e) => {
     const inEditor = e.target.closest && e.target.closest('#preset-editor, #char-editor');
-    if (inEditor && e.key === 'Escape') { if (inEditor.id === 'char-editor') closeCharEditor(); else closePresetEditor(); return; }
+    if (inEditor && e.key === 'Escape') { if (inEditor.id === 'char-editor') finishCharEditor(); else closePresetEditor(); return; }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       if (inEditor) inEditor.requestSubmit();
