@@ -166,6 +166,13 @@ class DB:
             "SELECT COALESCE(SUM(json_array_length(images)), 0) FROM jobs WHERE status = 'done' AND created >= ?", (ts,))
         return int(cur.fetchone()[0] or 0)
 
+    def character_last_used(self, exclude_sources=()) -> dict[str, float]:
+        """저장된 캐릭터별로 마지막에 생성한 시각"""
+        conds, args = self._exclude(exclude_sources)
+        where = " AND ".join(["json_extract(params, '$.character') IS NOT NULL", *conds])
+        return dict(self.conn.execute(
+            f"SELECT json_extract(params, '$.character') AS c, MAX(created) FROM jobs WHERE {where} GROUP BY c", args))
+
     def count_favorites(self) -> int:
         return int(self.conn.execute("SELECT COUNT(*) FROM jobs WHERE fav = 1").fetchone()[0] or 0)
 
